@@ -33,6 +33,18 @@ import (
 const repository = catalog.Repository
 const releasesURL = catalog.ReleasesURL
 const maxArchive = catalog.MaxArchive
+
+// ChannelDisabledMessage explains why no update check ran.
+const ChannelDisabledMessage = catalog.ChannelDisabledMessage
+
+// channelEnabled gates every public entry point; tests turn it on to exercise
+// the release machinery kept for the Cage-Joey channel.
+var channelEnabled = catalog.ChannelEnabled
+
+func channelDisabledState() State {
+	return State{CurrentVersion: version.Version, Phase: "current", Message: ChannelDisabledMessage}
+}
+
 const metadataTimeout = 2 * time.Minute
 
 var (
@@ -66,6 +78,9 @@ type State struct {
 // Check uses the same release channel and transport as the native updaters.
 // Checking a fresh installation does not require creating a profile.
 func Check(ctx context.Context, configPath string) (State, error) {
+	if !channelEnabled {
+		return channelDisabledState(), nil
+	}
 	client := updateClient(configPath)
 	defer client.CloseIdleConnections()
 	state, selected, err := checkRelease(ctx, client)
@@ -114,6 +129,12 @@ func Run(configPath string, args []string, output io.Writer) int {
 	}
 	if len(args) != 1 || (args[0] != "check" && args[0] != "download") {
 		return fail(errors.New("更新操作无效"))
+	}
+	if !channelEnabled {
+		// Never reach the upstream channel; the native updaters see "current".
+		state = channelDisabledState()
+		emit()
+		return 0
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
