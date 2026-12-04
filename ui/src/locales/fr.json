@@ -3711,5 +3711,7 @@
   "设备已改名": "Appareil renommé",
   "这台设备在 Tailscale 中的名称已从 {0} 改为 {1}。如果你在 Tailscale 管理后台手动改过名称，以管理后台为准。": "Le nom de cet appareil dans Tailscale est passé de {0} à {1}. Si vous l'avez modifié manuellement dans la console d'administration Tailscale, le nom défini dans la console prévaut.",
   "新名称": "nouveau nom",
-  "知道了": "Compris"
+  "知道了": "Compris",
+  "首次部署下载代理（可选）": "Proxy de téléchargement pour le premier déploiement (facultatif)",
+  "仅用于首次云端部署下载工具，填写无凭据的 http://主机:端口。留空时沿用服务器配置，不影响工作台代理。": "Utilisé uniquement pour télécharger les outils lors du premier déploiement cloud. Indiquez http://host:port sans identifiants. Laissez vide pour utiliser la configuration du serveur ; cela n'affecte pas le proxy de l'espace de travail."
 }

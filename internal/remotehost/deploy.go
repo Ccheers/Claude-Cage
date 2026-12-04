@@ -166,7 +166,11 @@ func cloudEntryWithPayloadDir(ctx context.Context, client *ssh.Client, p HostPro
 		}
 		input := io.TeeReader(file, &uploadProgress{size: info.Size(), phase: phase})
 		phase("cloud_upload_0")
-		if _, err = runSSH(client, lifecycleCommand(p, "install", digest), input); err != nil {
+		installArgs := []string{digest}
+		if p.BuildHTTPSProxy != "" {
+			installArgs = append(installArgs, p.BuildHTTPSProxy)
+		}
+		if _, err = runSSH(client, lifecycleCommand(p, "install", installArgs...), input); err != nil {
 			return nil, deploymentError(err)
 		}
 	case "manual", "managed":
