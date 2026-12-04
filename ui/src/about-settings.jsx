@@ -12,6 +12,7 @@ const sourceMessages = {
   ahead: "当前构建的提交领先于主分支",
   diverged: "当前构建与主分支存在分叉，请核对差异",
   unknown: "此构建缺少提交信息，无法核对是否最新",
+  disabled: "Cage-Joey 自有更新渠道尚未开通",
 };
 const releaseMessages = {
   current: "已是最新发行版（含预发行）",
@@ -19,6 +20,7 @@ const releaseMessages = {
   ahead: "当前版本高于最新发行版",
   unknown: "当前版本无法比较，请核对发行说明",
   missing: "暂无可比较的公开发行版",
+  disabled: "Cage-Joey 自有更新渠道尚未开通",
 };
 
 function RepositoryLink({ kind, onError, children }) {
@@ -45,7 +47,8 @@ function CheckResult({ label, item, source, onError }) {
       {source && item.commit && <p className="about-result-detail">{tr("主分支提交") + " "}<code title={item.commit}>{item.commit.slice(0, 12)}</code></p>}
       {source && item.status === "available" && item.aheadBy > 0 && <p className="footnote">{tr("主分支新增") + " "}{item.aheadBy}{" " + tr("个提交")}</p>}
       {!source && item.version && <p className="about-result-detail">{item.version} · {item.prerelease ? tr("预发行版") : tr("正式版")}</p>}
-      <RepositoryLink kind={source ? "source" : "releases"} onError={onError}>{source ? tr("查看源码提交") : tr("查看发行说明与下载")}</RepositoryLink>
+      {/* TODO(cage-joey): link to the Cage-Joey channel once it exists; never to upstream. */}
+      {item.status !== "disabled" && <RepositoryLink kind={source ? "source" : "releases"} onError={onError}>{source ? tr("查看源码提交") : tr("查看发行说明与下载")}</RepositoryLink>}
     </>}
   </section>;
 }

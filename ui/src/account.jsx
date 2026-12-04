@@ -58,11 +58,15 @@ export function AccountProvider({ children }) {
       throw e;
     }
   };
-  const act = async (action, input = {}) => {
+  const act = async (action, input = {}, { showRecovery = true } = {}) => {
     const current = ++sequence.current;
     const value = await api(`/account/${action}`, input);
     const { recovery_key: recoveryKey, ...view } = value;
-    if (recoveryKey) {
+    if (recoveryKey && !showRecovery) {
+      // A JoyMaaS-backed account is recovered by signing in to JoyMaaS again.
+      ++sequence.current;
+      setAccount(view);
+    } else if (recoveryKey) {
       // A status read started during this write must not replace its result or
       // discard the only response containing the newly generated secret.
       ++sequence.current;
@@ -191,6 +195,24 @@ function PasswordField({
   );
 }
 
+// The JoyMaaS sign-in (see joymaas-login.jsx) also provides the Cage account:
+// its username and the password derived from the JoyMaaS user ID. null when
+// JoyMaaS is not signed in or the controller predates it.
+function useJoyMaasAccountIdentity(binding) {
+  const [identity, setIdentity] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api("/client/joymaas-auth")
+      .then((auth) => {
+        const value = auth?.authenticated && auth.account?.password && auth.account?.username ? auth.account : null;
+        if (live) setIdentity((previous) => previous?.password === value?.password && previous?.username === value?.username ? previous : value);
+      })
+      .catch(() => { if (live) setIdentity(null); });
+    return () => { live = false; };
+  }, [binding]);
+  return identity;
+}
+
 export function AccountGate({ children }) {
   const tr = useTranslation();
   const { account, error: connectionError, refresh, act, deviceSupport, deviceAction, setDeviceNotice, recovery } = useAccount();
@@ -204,6 +226,34 @@ export function AccountGate({ children }) {
   const automaticAttempt = useRef("");
   const gateAcknowledged = useRef(false);
   const trustedAttempt = useRef(false);
+  const joyIdentity = useJoyMaasAccountIdentity(account?.device_binding);
+  const joyAttempt = useRef("");
+  const [joyBindNeeded, setJoyBindNeeded] = useState(false);
+  const [usePassword, setUsePassword] = useState(false);
+  const enterWithJoyMaas = async () => {
+    if (!account || !joyIdentity) return;
+    const { username: name, password: secret } = joyIdentity;
+    setBusy(true); setError("");
+    try {
+      if (!account.exists) {
+        await act("create", { username: name, password: secret, confirm_password: secret }, { showRecovery: false });
+        if (localDesktop()) {
+          try { await trustedLogin("enable", secret); await refresh(); }
+          catch { /* Remember me is optional: the JoyMaaS identity unlocks again. */ }
+        }
+      } else {
+        await act("unlock", { password: secret });
+      }
+    } catch (e) {
+      if (account.exists) {
+        // The account still uses a password chosen before JoyMaaS sign-in.
+        setJoyBindNeeded(true);
+        setUsePassword(true);
+      } else setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const enterTrusted = async (action) => {
     setBusy(true); setError("");
     try { await trustedLogin(action); await refresh(); }
@@ -217,6 +267,22 @@ export function AccountGate({ children }) {
     trustedAttempt.current = true;
     void enterTrusted("resume");
   }, [account?.unlocked, account?.exists, account?.guest_system, account?.trusted_local, account?.trusted_login, account?.require_authentication]);
+  useEffect(() => {
+    if (!account || account.unlocked || !joyIdentity || busy) return;
+    // A manual lock still asks for a click; remember-me and the system
+    // keychain unlock first when they are set up.
+    if (account.trusted_local || account.require_authentication) return;
+    if (localDesktop() && account.trusted_login) return;
+    if (account.devices?.automatic) {
+      // Wait for the keychain check; let it unlock when its credential exists.
+      if (deviceSupport === null) return;
+      if (deviceSupport?.supported && deviceSupport.device_status?.automatic === "available") return;
+    }
+    const attempt = `${account.device_binding}:${account.exists}`;
+    if (joyAttempt.current === attempt) return;
+    joyAttempt.current = attempt;
+    void enterWithJoyMaas();
+  }, [account?.unlocked, account?.exists, account?.device_binding, account?.trusted_local, account?.trusted_login, account?.require_authentication, account?.devices?.automatic, deviceSupport, joyIdentity, busy]);
   useEffect(() => {
     if (!account || account.unlocked || connectionError || gateAcknowledged.current || !nativeAvailable()) return;
     // A working lock/setup screen is a valid upgraded UI. Waiting for the
@@ -236,6 +302,7 @@ export function AccountGate({ children }) {
   if (account?.unlocked) return children;
   if (recovering) return <AccountRecovery onBack={() => setRecovering(false)} onReset={() => { setRecovering(false); setPassword(""); setConfirmation(""); setRememberLogin(false); setError(""); }} />;
   const creating = account && !account.exists;
+  const joyMode = Boolean(account && joyIdentity && !account.trusted_local && !usePassword);
   const rememberThisDevice = rememberLogin ?? Boolean(creating || account?.trusted_login || account?.devices?.automatic);
   const submit = async (event) => {
     event.preventDefault();
@@ -253,9 +320,20 @@ export function AccountGate({ children }) {
           ? { username, password, confirm_password: confirmation }
           : { password },
       );
+      let current = password;
+      if (joyIdentity && password !== joyIdentity.password) {
+        // One-time bind: from now on the JoyMaaS identity unlocks this account.
+        try {
+          await act("password", { old_password: password, password: joyIdentity.password, confirm_password: joyIdentity.password });
+          current = joyIdentity.password;
+          setJoyBindNeeded(false);
+        } catch (e) {
+          setDeviceNotice(translate("已登录，未能切换为 JoyMaaS 身份登录：{0}。下次解锁时会再试。", e.message));
+        }
+      }
       if (localDesktop()) {
         try {
-          await trustedLogin(rememberThisDevice ? "enable" : "disable", password);
+          await trustedLogin(rememberThisDevice ? "enable" : "disable", current);
           await refresh();
         } catch (e) {
           setDeviceNotice(rememberThisDevice ? translate("已登录，记住我未能开启：{0}。可在「设置 → 账户」中重试。", e.message) : translate("已登录，记住我未能关闭：{0}。可在「设置 → 账户」中重试。", e.message));
@@ -298,7 +376,9 @@ export function AccountGate({ children }) {
               : tr("正在连接 Cage")}
         </h1>
         <p className="account-entry-intro">
-          {creating
+          {joyMode
+            ? tr("已通过 JoyMaaS 登录为 {0}，无需输入密码。", joyIdentity.username)
+            : creating
             ? isRemoteClient() ? tr("在云端创建账户，保护这台主机上的工作与登录状态。") : tr("先注册用户名和密码，再选择客机系统并安装环境。")
             : account
               ? account.trusted_local ? tr("本机工作区") : tr("输入密码，继续你的工作。")
@@ -315,7 +395,26 @@ export function AccountGate({ children }) {
           {localDesktop() && <button className="quiet-button" disabled={busy} onClick={() => enterTrusted("resume")}>{busy ? tr("正在进入…") : tr("重新进入本机工作区")}</button>}
         </div>}
         {account?.trusted_local && error && <p className="account-error" role="alert">{tr(error)}</p>}
-        {account && !account.trusted_local && (
+        {joyMode && (
+          <div className="account-joymaas">
+            {(error || connectionError) && (
+              <p className="account-error" role="alert">
+                {localizeBackendMessage(error || connectionError, tr)}
+              </p>
+            )}
+            <button className="primary account-submit" disabled={busy} onClick={() => void enterWithJoyMaas()}>
+              {busy
+                ? creating ? tr("正在为 {0} 创建账户…", joyIdentity.username) : tr("正在使用 JoyMaaS 身份登录…")
+                : creating ? (error ? tr("重试") : tr("创建账户")) : tr("使用 JoyMaaS 身份解锁")}
+            </button>
+            {!creating && (
+              <button type="button" className="text-button" disabled={busy} onClick={() => { setError(""); setUsePassword(true); }}>
+                {tr("改用账户密码")}
+              </button>
+            )}
+          </div>
+        )}
+        {account && !account.trusted_local && !joyMode && (
           <form onSubmit={submit}>
             <fieldset disabled={busy}>
               {creating && (
@@ -345,6 +444,9 @@ export function AccountGate({ children }) {
                   onChange={setConfirmation}
                   autoComplete="new-password"
                 />
+              )}
+              {joyBindNeeded && !creating && (
+                <p className="field-help" role="status">{tr("这个账户仍在使用原来的密码。输入一次原密码后，之后会自动使用 JoyMaaS 身份登录。")}</p>
               )}
               {(error || connectionError) && (
                 <p className="account-error" role="alert">
@@ -399,7 +501,7 @@ export function AccountGate({ children }) {
           <LockKeyhole size={14} />
           {isRemoteClient() ? tr("账户资料保存在当前云端主机") : tr("账户资料仅保存在这台设备上")}
         </p>
-        {account && !account.trusted_local && <p className="account-recovery-note">
+        {account && !account.trusted_local && !joyMode && <p className="account-recovery-note">
           {creating
             ? tr("注册后会生成恢复密钥。请保存到密码管理器，忘记密码时可用它恢复。")
             : account?.recovery_ready ? tr("忘记密码时，可使用已保存的恢复密钥重置。") : tr("此账户尚未设置恢复密钥。能登录时，请到「设置 → 账户」补设。")}
