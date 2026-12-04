@@ -26,6 +26,7 @@ import {
 import { Modal } from "./modal";
 import { applyInterfaceLanguage } from "./interface-language.mjs";
 import { HostForm } from "./remote-host-form";
+import { JoyMaasLoginGate } from "./joymaas-login";
 import { SSHConfigImport } from "./ssh-config-import";
 import logo from "./logo.png";
 import "./remote-hosts.css";
@@ -68,6 +69,7 @@ function localSummary(status) {
 export function ClientRoot({ children }) {
   const tr = useTranslation();
   const [languageReady, setLanguageReady] = useState(false);
+  const [joyMaasAuth, setJoyMaasAuth] = useState(null);
   const [context, setContext] = useState(null);
   const [error, setError] = useState("");
   const currentIdentity = useRef(null);
@@ -130,6 +132,13 @@ export function ClientRoot({ children }) {
       } catch {
         // An older controller or an unavailable catalog uses the base UI.
       }
+      try {
+        const auth = await api("/client/joymaas-auth");
+        if (mounted.current) setJoyMaasAuth(auth);
+      } catch {
+        // Only block when the endpoint is available and reports unauthenticated.
+        if (mounted.current) setJoyMaasAuth({ authenticated: true });
+      }
       if (!mounted.current) return;
       setLanguageReady(true);
       window.dispatchEvent(new Event("cage-session-ready"));
@@ -144,6 +153,19 @@ export function ClientRoot({ children }) {
     };
   }, [refresh]);
   if (!languageReady) return null;
+  if (joyMaasAuth && !joyMaasAuth.authenticated) {
+    return (
+      <div className="client-shell">
+        <JoyMaasLoginGate
+          initialAuth={joyMaasAuth}
+          onAuthenticated={(auth) => {
+            setJoyMaasAuth(auth);
+            void refresh();
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div className="client-shell">
       {error && (

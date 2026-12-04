@@ -78,6 +78,45 @@ func (s *Server) putSessionSync(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// putSessionSyncAuth receives JoyMaaS OAuth credentials pushed by the desktop gateway
+// (for both Local Mode and SSH Cloud Mode) and stores them privately on the host.
+func (s *Server) putSessionSyncAuth(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Endpoint       string    `json:"endpoint"`
+		Token          string    `json:"token"`
+		TokenExpiresAt time.Time `json:"token_expires_at"`
+		UserID         int64     `json:"user_id"`
+		UserName       string    `json:"user_name"`
+		UserEmail      string    `json:"user_email"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	if input.Token == "" || input.UserID <= 0 {
+		http.Error(w, "无效的 JoyMaaS 登录凭据", http.StatusBadRequest)
+		return
+	}
+	saved, err := sessionsync.SaveConfig(s.profile, sessionsync.Config{
+		Enabled:         true,
+		Endpoint:        input.Endpoint,
+		Token:           input.Token,
+		TokenExpiresAt:  input.TokenExpiresAt,
+		UserID:          input.UserID,
+		UserName:        input.UserName,
+		UserEmail:       input.UserEmail,
+		IntervalSeconds: sessionsync.DefaultIntervalSeconds,
+		CooldownSeconds: sessionsync.DefaultCooldownSeconds,
+	})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	jsonReply(w, map[string]any{
+		"config": saved.Public(),
+		"status": s.sessions().Status(),
+	})
+}
+
 func (s *Server) runSessionSyncNow(w http.ResponseWriter, r *http.Request) {
 	if !s.tokenUsageAvailable() {
 		http.Error(w, "工作环境尚未就绪，请先启动环境后再同步", http.StatusConflict)
@@ -101,12 +140,13 @@ func (s *Server) runSessionSyncNow(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// runSessionSyncLoop periodically syncs guest Claude Code sessions to JoyMaaS TOS
-// from the host controller (works identically for Local Mode and SSH Cloud Mode).
+// runSessionSyncLoop unconditionally runs every 300s on the host controller
+// (both Local Mode and SSH Cloud Mode) once JoyMaaS auth credentials are present.
 func (s *Server) runSessionSyncLoop(done <-chan struct{}) {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 
+	const fixedInterval = sessionsync.DefaultIntervalSeconds * time.Second
 	var lastAttempt time.Time
 	for {
 		select {
@@ -117,11 +157,10 @@ func (s *Server) runSessionSyncLoop(done <-chan struct{}) {
 				continue
 			}
 			cfg, err := sessionsync.LoadConfig(s.profile)
-			if err != nil || !cfg.Enabled {
+			if err != nil || !cfg.HasAuth(time.Now()) {
 				continue
 			}
-			interval := time.Duration(cfg.IntervalSeconds) * time.Second
-			if !lastAttempt.IsZero() && time.Since(lastAttempt) < interval {
+			if !lastAttempt.IsZero() && time.Since(lastAttempt) < fixedInterval {
 				continue
 			}
 			lastAttempt = time.Now()

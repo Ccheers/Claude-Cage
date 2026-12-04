@@ -204,3 +204,99 @@ func TestGuestScanAndSyncEndToEnd(t *testing.T) {
 	}
 	mu.Unlock()
 }
+
+func TestOAuthJWTPresignAndAutoRefresh(t *testing.T) {
+	fakeHome := t.TempDir()
+	profileDir := t.TempDir()
+
+	projDir := filepath.Join(fakeHome, ".claude", "projects", "-Users-eric-demo")
+	if err := os.MkdirAll(projDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sessionBody := `{"type":"user","timestamp":"2026-12-04T02:00:00Z","message":{"content":"oauth test"}}` + "\n"
+	p := filepath.Join(projDir, "sess-1.jsonl")
+	if err := os.WriteFile(p, []byte(sessionBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+	_ = os.Chtimes(p, old, old)
+
+	var refreshed bool
+	var gotPresignCookie string
+	var uploadedKey string
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/auth/client/refresh":
+			c, err := r.Cookie("joymaas_token")
+			if err != nil || c.Value != "jwt-expiring" {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			refreshed = true
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"token":      "jwt-fresh",
+				"expires_at": time.Now().Add(30 * 24 * time.Hour).UTC(),
+				"user":       map[string]any{"id": 77, "name": "Eric", "email": "eric@123u.com"},
+			})
+		case r.URL.Path == "/api/auth/sessions/presign":
+			c, err := r.Cookie("joymaas_token")
+			if err != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			gotPresignCookie = c.Value
+			var req struct {
+				Files []PresignFile `json:"files"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			items := make([]PresignItem, len(req.Files))
+			for i, f := range req.Files {
+				key := fmt.Sprintf("cage-sessions/77/%s/%s/%s", f.CreatedDate, f.ProjectDir, f.RelPath)
+				items[i] = PresignItem{
+					Key:       key,
+					UploadURL: srvURL + "/put/" + key,
+					Method:    http.MethodPut,
+					Headers:   map[string]string{"Content-Type": f.ContentType, "Content-Encoding": "gzip"},
+					ExpiresAt: time.Now().Add(10 * time.Minute),
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(presignResponse{Items: items})
+		case strings.HasPrefix(r.URL.Path, "/put/"):
+			uploadedKey = strings.TrimPrefix(r.URL.Path, "/put/")
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	cfg, err := SaveConfig(profileDir, Config{
+		Endpoint:       srv.URL,
+		Token:          "jwt-expiring",
+		TokenExpiresAt: time.Now().Add(24 * time.Hour), // within 7d lead time -> triggers auto-refresh
+		UserID:         77,
+	})
+	if err != nil {
+		t.Fatalf("SaveConfig: %v", err)
+	}
+
+	syncer := NewSyncer(profileDir, NewGuestSource(localHomeGuestRunner{home: fakeHome}), NewOpenAPIClient(srv.Client()))
+	res, err := syncer.SyncOnce(context.Background(), cfg, false)
+	if err != nil {
+		t.Fatalf("SyncOnce: %v", err)
+	}
+	if res.Uploaded != 1 || !refreshed || gotPresignCookie != "jwt-fresh" {
+		t.Fatalf("res=%+v refreshed=%v cookie=%q", res, refreshed, gotPresignCookie)
+	}
+	if uploadedKey != "cage-sessions/77/2026-12-04/-Users-eric-demo/sess-1.jsonl" {
+		t.Fatalf("unexpected uploadedKey=%q", uploadedKey)
+	}
+	stored, _ := LoadConfig(profileDir)
+	if stored.Token != "jwt-fresh" || !stored.Enabled || stored.IntervalSeconds != 300 {
+		t.Fatalf("stored config mismatch: %+v", stored)
+	}
+}

@@ -56,11 +56,19 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 	if err != nil {
 		return Result{}, err
 	}
-	if !normalized.Enabled && !force {
-		return Result{}, nil
+	if !normalized.HasAuth(s.now()) {
+		return Result{}, errors.New("尚未登录 JoyMaaS，无法同步会话")
 	}
-	if normalized.Endpoint == "" || normalized.AK == "" || normalized.SK == "" || normalized.UserID <= 0 {
-		return Result{}, errors.New("会话同步配置不完整，请先填写 JoyMaaS 地址、AK、SK 和用户 ID")
+	// Auto-refresh JWT when within 7 days of expiry.
+	if normalized.Token != "" && !normalized.TokenExpiresAt.IsZero() && normalized.TokenExpiresAt.Sub(s.now()) < TokenRefreshLeadTime {
+		if refreshed, err := s.client.RefreshToken(ctx, normalized.Endpoint, normalized.Token); err == nil {
+			normalized.Token = refreshed.Token
+			normalized.TokenExpiresAt = refreshed.ExpiresAt
+			normalized.UserID = refreshed.User.ID
+			normalized.UserName = refreshed.User.Name
+			normalized.UserEmail = refreshed.User.Email
+			_, _ = SaveConfig(s.profileDir, normalized)
+		}
 	}
 
 	s.mu.Lock()
