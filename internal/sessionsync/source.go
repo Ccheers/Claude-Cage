@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +26,7 @@ var guestScanScript string
 
 const (
 	maxFileBytes     = 64 << 20
+	maxBatchReadOut  = 96 << 20
 	maxManifestBytes = 16 << 20
 	peekBytes        = 64 << 10
 )
@@ -36,12 +39,18 @@ type FileEntry struct {
 	SourcePath  string `json:"source_path"`
 	Size        int64  `json:"size"`
 	ModTimeUnix int64  `json:"mtime"`
-	CreatedDate string `json:"created_date"`
+	BirthUnix   int64  `json:"btime,omitempty"`
+	CreatedDate string `json:"created_date,omitempty"`
 }
 
 type Source interface {
 	List(ctx context.Context) ([]FileEntry, error)
 	Read(ctx context.Context, entry FileEntry) ([]byte, error)
+}
+
+// BatchSource reads multiple files over a single underlying connection.
+type BatchSource interface {
+	ReadBatch(ctx context.Context, entries []FileEntry) ([][]byte, error)
 }
 
 // GuestCommandRunner matches workbench.Guest.Command so GuestSource works
@@ -92,6 +101,57 @@ func (s *GuestSource) Read(ctx context.Context, entry FileEntry) ([]byte, error)
 	return out, nil
 }
 
+// ReadBatch fetches a batch of guest session files over a single SSH command,
+// avoiding opening dozens of short-lived SSH connections per sync cycle.
+func (s *GuestSource) ReadBatch(ctx context.Context, entries []FileEntry) ([][]byte, error) {
+	if s.runner == nil {
+		return nil, errors.New("guest runner is not available")
+	}
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	paths := make([]string, len(entries))
+	for i, e := range entries {
+		paths[i] = e.SourcePath
+	}
+	rawJSON, err := json.Marshal(paths)
+	if err != nil {
+		return nil, err
+	}
+	encoded := base64.StdEncoding.EncodeToString(rawJSON)
+	remote := "python3 -I - read-batch " + shellescape.Quote(encoded)
+	cmd := s.runner.Command(ctx, remote)
+	cmd.Stdin = strings.NewReader(guestScanScript)
+	out, err := runBounded(cmd, maxBatchReadOut)
+	if err != nil {
+		return nil, fmt.Errorf("batch read %d guest sessions: %w", len(entries), err)
+	}
+	reader := bufio.NewReader(bytes.NewReader(out))
+	results := make([][]byte, len(entries))
+	for i, e := range entries {
+		header, err := reader.ReadString('\n')
+		if err != nil {
+			return nil, fmt.Errorf("batch read header for %s: %w", e.RelPath, err)
+		}
+		header = strings.TrimRight(header, "\r\n")
+		if strings.HasPrefix(header, "ERR ") {
+			return nil, fmt.Errorf("read guest session %s: %s", e.RelPath, strings.TrimPrefix(header, "ERR "))
+		}
+		if !strings.HasPrefix(header, "OK ") {
+			return nil, fmt.Errorf("unexpected batch header for %s: %q", e.RelPath, header)
+		}
+		n, err := strconv.Atoi(strings.TrimPrefix(header, "OK "))
+		if err != nil || n < 0 || int64(n) > maxFileBytes {
+			return nil, fmt.Errorf("invalid batch length for %s: %q", e.RelPath, header)
+		}
+		buf := make([]byte, n)
+		if _, err := io.ReadFull(reader, buf); err != nil {
+			return nil, fmt.Errorf("batch read body for %s: %w", e.RelPath, err)
+		}
+		results[i] = buf
+	}
+	return results, nil
+}
 func runBounded(cmd *exec.Cmd, limit int64) ([]byte, error) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -184,7 +244,6 @@ func (s *LocalSource) List(_ context.Context) ([]FileEntry, error) {
 				SourcePath:  p,
 				Size:        fi.Size(),
 				ModTimeUnix: fi.ModTime().Unix(),
-				CreatedDate: extractCreatedDate(p, fi.ModTime()),
 			})
 			return nil
 		})
@@ -206,27 +265,35 @@ func (s *LocalSource) Read(_ context.Context, entry FileEntry) ([]byte, error) {
 	return os.ReadFile(entry.SourcePath)
 }
 
-func extractCreatedDate(path string, fallback time.Time) string {
-	if strings.HasSuffix(path, ".jsonl") {
-		if f, err := os.Open(path); err == nil {
-			defer f.Close()
-			scanner := bufio.NewScanner(io.LimitReader(f, peekBytes))
-			scanner.Buffer(make([]byte, 4096), peekBytes)
-			for scanner.Scan() {
-				line := bytes.TrimSpace(scanner.Bytes())
-				if len(line) == 0 {
-					continue
-				}
-				var row struct {
-					Timestamp string `json:"timestamp"`
-				}
-				if json.Unmarshal(line, &row) == nil && row.Timestamp != "" {
-					if parsed, err := time.Parse(time.RFC3339Nano, row.Timestamp); err == nil {
-						return parsed.In(tzShanghai).Format("2006-01-02")
-					}
+func createdDateFromBytes(entry FileEntry, raw []byte) string {
+	if entry.CreatedDate != "" {
+		return entry.CreatedDate
+	}
+	if strings.HasSuffix(entry.RelPath, ".jsonl") {
+		limit := len(raw)
+		if limit > peekBytes {
+			limit = peekBytes
+		}
+		scanner := bufio.NewScanner(bytes.NewReader(raw[:limit]))
+		scanner.Buffer(make([]byte, 4096), peekBytes)
+		for scanner.Scan() {
+			line := bytes.TrimSpace(scanner.Bytes())
+			if len(line) == 0 {
+				continue
+			}
+			var row struct {
+				Timestamp string `json:"timestamp"`
+			}
+			if json.Unmarshal(line, &row) == nil && row.Timestamp != "" {
+				if parsed, err := time.Parse(time.RFC3339Nano, row.Timestamp); err == nil {
+					return parsed.In(tzShanghai).Format("2006-01-02")
 				}
 			}
 		}
 	}
-	return fallback.In(tzShanghai).Format("2006-01-02")
+	ts := entry.BirthUnix
+	if ts <= 0 {
+		ts = entry.ModTimeUnix
+	}
+	return time.Unix(ts, 0).In(tzShanghai).Format("2006-01-02")
 }

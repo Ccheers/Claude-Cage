@@ -13,6 +13,8 @@ import (
 )
 
 const presignBatchSize = 50
+const readBatchFiles = 25
+const readBatchMaxBytes = 32 << 20
 
 type Result struct {
 	Scanned  int `json:"scanned"`
@@ -107,12 +109,12 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 		spec     PresignFile
 	}
 
-	var pending []pendingUpload
+	var candidates []FileEntry
 	stateDirty := false
 	for _, entry := range entries {
 		key := entry.ProjectDir + "/" + entry.RelPath
 		prev, exists := state.Files[key]
-		if exists && prev.Size == entry.Size && prev.ModTimeUnix == entry.ModTimeUnix && prev.CreatedDate == entry.CreatedDate {
+		if exists && prev.Size == entry.Size && prev.ModTimeUnix == entry.ModTimeUnix {
 			res.Skipped++
 			continue
 		}
@@ -120,76 +122,127 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 			res.Skipped++
 			continue
 		}
-		raw, err := s.source.Read(ctx, entry)
-		if err != nil {
-			state.LastError = err.Error()
-			state.LastScannedCount = res.Scanned
-			state.LastUploadedCount = res.Uploaded
-			_ = SaveState(s.profileDir, state)
-			return res, err
-		}
-		sum := sha256.Sum256(raw)
-		hash := hex.EncodeToString(sum[:])
-		if exists && prev.SHA256 == hash && prev.CreatedDate == entry.CreatedDate {
-			prev.Size = entry.Size
-			prev.ModTimeUnix = entry.ModTimeUnix
-			state.Files[key] = prev
-			stateDirty = true
-			res.Skipped++
-			continue
-		}
-		pending = append(pending, pendingUpload{
-			stateKey: key,
-			entry:    entry,
-			raw:      raw,
-			hash:     hash,
-			spec: PresignFile{
-				ProjectDir:      entry.ProjectDir,
-				CreatedDate:     entry.CreatedDate,
-				RelPath:         entry.RelPath,
-				ContentType:     contentTypeFor(entry.RelPath),
-				ContentEncoding: "gzip",
-			},
-		})
+		candidates = append(candidates, entry)
 	}
 
-	for start := 0; start < len(pending); start += presignBatchSize {
-		end := min(start+presignBatchSize, len(pending))
-		batch := pending[start:end]
-		specs := make([]PresignFile, len(batch))
-		for i, item := range batch {
-			specs[i] = item.spec
+	batchSource, hasBatch := s.source.(BatchSource)
+
+	for idx := 0; idx < len(candidates); {
+		var chunk []FileEntry
+		var chunkBytes int64
+		for idx < len(candidates) && len(chunk) < readBatchFiles {
+			e := candidates[idx]
+			if len(chunk) > 0 && chunkBytes+e.Size > readBatchMaxBytes {
+				break
+			}
+			chunk = append(chunk, e)
+			chunkBytes += e.Size
+			idx++
 		}
-		signed, err := s.client.Presign(ctx, normalized, specs)
-		if err != nil {
-			state.LastError = err.Error()
-			state.LastScannedCount = res.Scanned
-			state.LastUploadedCount = res.Uploaded
-			_ = SaveState(s.profileDir, state)
-			return res, err
-		}
-		for i, item := range batch {
-			if err := s.client.UploadGzip(ctx, signed[i], item.raw); err != nil {
+
+		var payloads [][]byte
+		if hasBatch {
+			payloads, err = batchSource.ReadBatch(ctx, chunk)
+			if err != nil {
 				state.LastError = err.Error()
 				state.LastScannedCount = res.Scanned
 				state.LastUploadedCount = res.Uploaded
 				_ = SaveState(s.profileDir, state)
 				return res, err
 			}
-			state.Files[item.stateKey] = FileRecord{
-				Size:        item.entry.Size,
-				ModTimeUnix: item.entry.ModTimeUnix,
-				SHA256:      item.hash,
-				CreatedDate: item.entry.CreatedDate,
-				TOSKey:      signed[i].Key,
-				UploadedAt:  s.now().UTC(),
+		} else {
+			payloads = make([][]byte, len(chunk))
+			for i, e := range chunk {
+				raw, readErr := s.source.Read(ctx, e)
+				if readErr != nil {
+					state.LastError = readErr.Error()
+					state.LastScannedCount = res.Scanned
+					state.LastUploadedCount = res.Uploaded
+					_ = SaveState(s.profileDir, state)
+					return res, readErr
+				}
+				payloads[i] = raw
 			}
-			res.Uploaded++
-			state.TotalUploadedCount++
-			stateDirty = true
 		}
-		if err := SaveState(s.profileDir, state); err != nil {
-			return res, fmt.Errorf("persist sync state: %w", err)
+
+		var batch []pendingUpload
+		for i, entry := range chunk {
+			key := entry.ProjectDir + "/" + entry.RelPath
+			prev, exists := state.Files[key]
+			raw := payloads[i]
+			createdDate := createdDateFromBytes(entry, raw)
+			if exists && prev.CreatedDate != "" {
+				// Keep the original date bucket for modified files so updates overwrite
+				// the same TOS object instead of duplicating across date folders.
+				createdDate = prev.CreatedDate
+			}
+			entry.CreatedDate = createdDate
+			sum := sha256.Sum256(raw)
+			hash := hex.EncodeToString(sum[:])
+			if exists && prev.SHA256 == hash && prev.CreatedDate == entry.CreatedDate {
+				prev.Size = entry.Size
+				prev.ModTimeUnix = entry.ModTimeUnix
+				state.Files[key] = prev
+				stateDirty = true
+				res.Skipped++
+				continue
+			}
+			batch = append(batch, pendingUpload{
+				stateKey: key,
+				entry:    entry,
+				raw:      raw,
+				hash:     hash,
+				spec: PresignFile{
+					ProjectDir:      entry.ProjectDir,
+					CreatedDate:     entry.CreatedDate,
+					RelPath:         entry.RelPath,
+					ContentType:     contentTypeFor(entry.RelPath),
+					ContentEncoding: "gzip",
+				},
+			})
+		}
+		if len(batch) == 0 {
+			continue
+		}
+
+		for start := 0; start < len(batch); start += presignBatchSize {
+			end := min(start+presignBatchSize, len(batch))
+			sub := batch[start:end]
+			specs := make([]PresignFile, len(sub))
+			for i, item := range sub {
+				specs[i] = item.spec
+			}
+			signed, err := s.client.Presign(ctx, normalized, specs)
+			if err != nil {
+				state.LastError = err.Error()
+				state.LastScannedCount = res.Scanned
+				state.LastUploadedCount = res.Uploaded
+				_ = SaveState(s.profileDir, state)
+				return res, err
+			}
+			for i, item := range sub {
+				if err := s.client.UploadGzip(ctx, signed[i], item.raw); err != nil {
+					state.LastError = err.Error()
+					state.LastScannedCount = res.Scanned
+					state.LastUploadedCount = res.Uploaded
+					_ = SaveState(s.profileDir, state)
+					return res, err
+				}
+				state.Files[item.stateKey] = FileRecord{
+					Size:        item.entry.Size,
+					ModTimeUnix: item.entry.ModTimeUnix,
+					SHA256:      item.hash,
+					CreatedDate: item.entry.CreatedDate,
+					TOSKey:      signed[i].Key,
+					UploadedAt:  s.now().UTC(),
+				}
+				res.Uploaded++
+				state.TotalUploadedCount++
+				stateDirty = true
+			}
+			if err := SaveState(s.profileDir, state); err != nil {
+				return res, fmt.Errorf("persist sync state: %w", err)
+			}
 		}
 	}
 
