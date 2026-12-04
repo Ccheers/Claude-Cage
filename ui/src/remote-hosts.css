@@ -32,6 +32,26 @@
 .ssh-host-actions, .ssh-connection, .ssh-empty { display:grid; gap:10px; margin:14px 2px; }
 .ssh-host-actions--inline { margin: 0; padding: 8px 10px 10px; border-top: 1px solid var(--line-subtle); gap: 8px; }
 .ssh-host-actions--inline .remote-button-row > button { flex: 1; }
+.cloud-deploy-progress { display:grid; gap:8px; padding:10px; border:1px solid var(--line-subtle); border-radius:8px; background:var(--paper); }
+.cloud-deploy-progress.is-failed { border-color:color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.cloud-deploy-header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:.82rem; }
+.cloud-deploy-header span { color:var(--ink); min-width:0; overflow-wrap:anywhere; }
+.cloud-deploy-header strong { flex:none; color:var(--strong); font-variant-numeric:tabular-nums; }
+.cloud-deploy-meter { height:6px; overflow:hidden; border-radius:999px; background:var(--chrome-dark); }
+.cloud-deploy-meter span { display:block; height:100%; border-radius:inherit; background:var(--accent); transition:width 240ms var(--ease-out); }
+.cloud-deploy-progress.is-failed .cloud-deploy-meter span { background:var(--danger); }
+.cloud-deploy-steps { list-style:none; margin:2px 0 0; padding:0; display:grid; gap:5px; }
+.cloud-deploy-steps li { display:flex; align-items:center; gap:7px; font-size:.78rem; line-height:1.35; color:var(--muted); }
+.cloud-deploy-dot { width:7px; height:7px; flex:none; border-radius:999px; border:1.5px solid var(--line); background:transparent; }
+.cloud-deploy-steps li.is-done { color:var(--ink); }
+.cloud-deploy-steps li.is-done .cloud-deploy-dot { border-color:var(--accent); background:var(--accent); }
+.cloud-deploy-steps li.is-active { color:var(--strong); font-weight:600; }
+.cloud-deploy-steps li.is-active .cloud-deploy-dot { border-color:var(--accent); background:var(--accent); box-shadow:0 0 0 3px var(--accent-ring); }
+.cloud-deploy-steps li.is-failed { color:var(--danger); font-weight:600; }
+.cloud-deploy-steps li.is-failed .cloud-deploy-dot { border-color:var(--danger); background:var(--danger); }
+@media (prefers-reduced-motion: reduce) {
+  .cloud-deploy-meter span { transition:none; }
+}
 .ssh-empty p, .ssh-help, .ssh-connection p { margin:0; color:var(--muted); line-height:1.6; font-size:.86rem; }
 .ssh-connection code { font-size:.8rem; word-break:break-all; user-select:text; }
 .ssh-local-action, .ssh-help { border-top:1px solid var(--line); padding-top:13px; margin:18px 0 10px; }
