@@ -12,6 +12,21 @@
 
 制作可选的私有离线包时，准备目标架构的 Cage 后端、下文构建的完整镜像目录和两份校验过的 Docker 存档。设置 `CAGE_SERVER_BINARY`、`CAGE_GUEST_BUILD`、`CAGE_DOCKER_DOWNLOADS` 后运行 `bash deploy/cloud/pack-kit.sh`（默认 amd64；ARM64 需设置 `CAGE_CLOUD_ARCH=arm64`）。构建桌面应用时，用 `CAGE_CLOUD_KIT` 或 `CAGE_CLOUD_KIT_ARM64` 指定对应离线包的绝对路径。桌面程序按需从磁盘流式上传。
 
+### 用 HTTP 代理下载构建工具
+
+如果服务器的构建容器无法直连 GitHub Release 等 HTTPS 下载源，在点击「部署并连接」前，以部署时使用的 SSH 用户登录目标服务器，配置一个构建容器可访问的 HTTP 代理：
+
+```sh
+umask 077
+proxy_dir="${XDG_CONFIG_HOME:-$HOME/.config}/cage"
+mkdir -p "$proxy_dir"
+printf '%s\n' 'http://proxy.example.com:3128' > "$proxy_dir/build-https-proxy"
+```
+
+将示例换成实际的无凭据 `http://主机:端口` 地址，主机使用域名或 IPv4。手动运行 `build-guest.sh` 时也可用非空的 `CAGE_BUILD_HTTPS_PROXY` 覆盖此文件。文件为空或不存在时沿用原来的下载方式；修改或清空后从下一轮构建生效，不会更改进行中的部署。
+
+代理仅作为 `HTTPS_PROXY` / `https_proxy` 传给 guest 的工具安装进程，不写入镜像环境。此选项不代理宿主下载 Docker、Docker 拉取基础镜像、HTTP Debian 软件源或环境部署后的日常流量，也不替代工作台中的代理设置。
+
 ## 服务器前提
 
 当前构建支持 Linux x86_64（amd64）及 aarch64（arm64）服务器，要求 cgroup v2、systemd 用户服务及 rootless Docker 29.9.1。服务器无需 KVM。运行用户须有可用的多 UID/GID 用户命名空间、至少 65,536 个 subordinate UID/GID，以及可访问的 `/dev/fuse`、`/dev/net/tun`。`newuidmap`、`newgidmap` 可通过发行版的 setuid 或文件 capability 实现映射。
