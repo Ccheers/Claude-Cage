@@ -13,6 +13,7 @@ import (
 	"hash/crc32"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -282,4 +283,56 @@ func (c *OpenAPIClient) UploadGzip(ctx context.Context, item PresignItem, raw []
 		return fmt.Errorf("upload object %s failed HTTP %d: %s", item.Key, resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
 	return nil
+}
+
+// UploadViaJoyMaas gzips raw bytes and uploads directly to joymaas-be
+// (POST /api/auth/sessions/upload), which writes to TOS over VPC internal network.
+func (c *OpenAPIClient) UploadViaJoyMaas(ctx context.Context, cfg Config, spec PresignFile, raw []byte) (string, error) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	if _, err := gz.Write(raw); err != nil {
+		return "", fmt.Errorf("gzip session file: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return "", fmt.Errorf("close gzip stream: %w", err)
+	}
+
+	q := url.Values{}
+	q.Set("project_dir", spec.ProjectDir)
+	q.Set("created_date", spec.CreatedDate)
+	q.Set("rel_path", spec.RelPath)
+	endpoint := strings.TrimRight(cfg.Endpoint, "/") + "/api/auth/sessions/upload?" + q.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		return "", fmt.Errorf("build upload request: %w", err)
+	}
+	req.ContentLength = int64(buf.Len())
+	ct := spec.ContentType
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	req.Header.Set("Content-Type", ct)
+	req.Header.Set("Content-Encoding", "gzip")
+	req.AddCookie(&http.Cookie{Name: "joymaas_token", Value: cfg.Token})
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("upload session %s/%s: %w", spec.ProjectDir, spec.RelPath, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("read upload response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("upload session %s/%s failed HTTP %d: %s", spec.ProjectDir, spec.RelPath, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var out struct {
+		Key string `json:"key"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return "", fmt.Errorf("decode upload response: %w", err)
+	}
+	return out.Key, nil
 }

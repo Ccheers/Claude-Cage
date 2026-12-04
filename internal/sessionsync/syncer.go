@@ -205,6 +205,34 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 			continue
 		}
 
+		if normalized.Token != "" {
+			for _, item := range batch {
+				tosKey, err := s.client.UploadViaJoyMaas(ctx, normalized, item.spec, item.raw)
+				if err != nil {
+					state.LastError = err.Error()
+					state.LastScannedCount = res.Scanned
+					state.LastUploadedCount = res.Uploaded
+					_ = SaveState(s.profileDir, state)
+					return res, err
+				}
+				state.Files[item.stateKey] = FileRecord{
+					Size:        item.entry.Size,
+					ModTimeUnix: item.entry.ModTimeUnix,
+					SHA256:      item.hash,
+					CreatedDate: item.entry.CreatedDate,
+					TOSKey:      tosKey,
+					UploadedAt:  s.now().UTC(),
+				}
+				res.Uploaded++
+				state.TotalUploadedCount++
+				stateDirty = true
+			}
+			if err := SaveState(s.profileDir, state); err != nil {
+				return res, fmt.Errorf("persist sync state: %w", err)
+			}
+			continue
+		}
+
 		for start := 0; start < len(batch); start += presignBatchSize {
 			end := min(start+presignBatchSize, len(batch))
 			sub := batch[start:end]

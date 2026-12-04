@@ -222,9 +222,8 @@ func TestOAuthJWTPresignAndAutoRefresh(t *testing.T) {
 	_ = os.Chtimes(p, old, old)
 
 	var refreshed bool
-	var gotPresignCookie string
-	var uploadedKey string
-	var srvURL string
+	var gotUploadCookie string
+	var uploadedKey, uploadedBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/api/auth/client/refresh":
@@ -240,39 +239,34 @@ func TestOAuthJWTPresignAndAutoRefresh(t *testing.T) {
 				"expires_at": time.Now().Add(30 * 24 * time.Hour).UTC(),
 				"user":       map[string]any{"id": 77, "name": "Eric", "email": "eric@123u.com"},
 			})
-		case r.URL.Path == "/api/auth/sessions/presign":
+		case r.URL.Path == "/api/auth/sessions/upload":
 			c, err := r.Cookie("joymaas_token")
 			if err != nil {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
-			gotPresignCookie = c.Value
-			var req struct {
-				Files []PresignFile `json:"files"`
+			gotUploadCookie = c.Value
+			if r.Header.Get("Content-Encoding") != "gzip" {
+				http.Error(w, "missing gzip", http.StatusBadRequest)
+				return
 			}
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			items := make([]PresignItem, len(req.Files))
-			for i, f := range req.Files {
-				key := fmt.Sprintf("cage-sessions/77/%s/%s/%s", f.CreatedDate, f.ProjectDir, f.RelPath)
-				items[i] = PresignItem{
-					Key:       key,
-					UploadURL: srvURL + "/put/" + key,
-					Method:    http.MethodPut,
-					Headers:   map[string]string{"Content-Type": f.ContentType, "Content-Encoding": "gzip"},
-					ExpiresAt: time.Now().Add(10 * time.Minute),
-				}
+			gz, err := gzip.NewReader(r.Body)
+			if err != nil {
+				http.Error(w, "bad gzip", http.StatusBadRequest)
+				return
 			}
+			raw, _ := io.ReadAll(gz)
+			_ = gz.Close()
+			uploadedBody = string(raw)
+			q := r.URL.Query()
+			uploadedKey = fmt.Sprintf("cage-sessions/77/%s/%s/%s", q.Get("created_date"), q.Get("project_dir"), q.Get("rel_path"))
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(presignResponse{Items: items})
-		case strings.HasPrefix(r.URL.Path, "/put/"):
-			uploadedKey = strings.TrimPrefix(r.URL.Path, "/put/")
-			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]string{"key": uploadedKey})
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer srv.Close()
-	srvURL = srv.URL
 
 	cfg, err := SaveConfig(profileDir, Config{
 		Endpoint:       srv.URL,
@@ -289,8 +283,8 @@ func TestOAuthJWTPresignAndAutoRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SyncOnce: %v", err)
 	}
-	if res.Uploaded != 1 || !refreshed || gotPresignCookie != "jwt-fresh" {
-		t.Fatalf("res=%+v refreshed=%v cookie=%q", res, refreshed, gotPresignCookie)
+	if res.Uploaded != 1 || !refreshed || gotUploadCookie != "jwt-fresh" || uploadedBody != sessionBody {
+		t.Fatalf("res=%+v refreshed=%v cookie=%q body=%q", res, refreshed, gotUploadCookie, uploadedBody)
 	}
 	if uploadedKey != "cage-sessions/77/2026-12-04/-Users-eric-demo/sess-1.jsonl" {
 		t.Fatalf("unexpected uploadedKey=%q", uploadedKey)
