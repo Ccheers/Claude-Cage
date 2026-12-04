@@ -3711,5 +3711,7 @@
   "设备已改名": "Magaca qalabka waa la beddelay",
   "这台设备在 Tailscale 中的名称已从 {0} 改为 {1}。如果你在 Tailscale 管理后台手动改过名称，以管理后台为准。": "Magaca qalabkan ee Tailscale waxaa laga beddelay {0} loona beddelay {1}. Haddii aad gacanta kaga beddeshay xaruunta maamulka Tailscale, magaca halkaas ku yaalla ayaa shaqaynaya.",
   "新名称": "magac cusub",
-  "知道了": "Waan fahmay"
+  "知道了": "Waan fahmay",
+  "首次部署下载代理（可选）": "Proxy-ga soo dejinta ee rakibidda koowaad (ikhtiyaari)",
+  "仅用于首次云端部署下载工具，填写无凭据的 http://主机:端口。留空时沿用服务器配置，不影响工作台代理。": "Waxaa loo adeegsadaa oo keliya soo dejinta qalabka inta lagu jiro rakibidda cloud-ka ee koowaad. Geli http://host:port iyada oo aan lahayn aqoonsi. Haddii la banneeyo waxaa la adeegsanayaa dejinta server-ka mana saameynayso proxy-ga goobta shaqada."
 }

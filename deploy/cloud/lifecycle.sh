@@ -104,6 +104,7 @@ install)
   preflight; vacant
   [[ "$exe" == cage ]] || exit 66
   digest=$4
+  build_https_proxy=${5:-}
   [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
   mkdir -p -- "$profile"
   if mkdir -- "$root" 2>/dev/null; then printf '%s' "$config" > "$root/owner"; fi
@@ -220,6 +221,7 @@ install)
       done
       CAGE_DEBIAN_MIRROR="$mirror" CAGE_CONTAINER_ENGINE="$docker" CAGE_SERVER_BINARY="$root/bin/cage" CAGE_GUEST_BASE_IMAGE="$base_id" \
         CAGE_IMAGE_BUILD_DIR="$root/build" CAGE_IMAGE_ID_OUTPUT="$root/image-id.new" \
+        CAGE_BUILD_HTTPS_PROXY="$build_https_proxy" \
         bash "$stage/deploy/cloud/build-guest.sh" >> "$root/build.log" 2>&1 || exit 76
       image_file="$root/image-id.new"
     fi

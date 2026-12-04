@@ -25,16 +25,17 @@ type HostKey struct {
 }
 
 type HostProfile struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Host       string     `json:"host"`
-	Port       int        `json:"port"`
-	User       string     `json:"user"`
-	Platform   string     `json:"platform,omitempty"`
-	Auth       AuthConfig `json:"auth"`
-	HostKey    *HostKey   `json:"host_key,omitempty"`
-	Executable string     `json:"executable,omitempty"`
-	ConfigPath string     `json:"config_path,omitempty"`
+	ID              string     `json:"id"`
+	Name            string     `json:"name"`
+	Host            string     `json:"host"`
+	Port            int        `json:"port"`
+	User            string     `json:"user"`
+	Platform        string     `json:"platform,omitempty"`
+	Auth            AuthConfig `json:"auth"`
+	HostKey         *HostKey   `json:"host_key,omitempty"`
+	Executable      string     `json:"executable,omitempty"`
+	ConfigPath      string     `json:"config_path,omitempty"`
+	BuildHTTPSProxy string     `json:"build_https_proxy,omitempty"`
 }
 
 type PublicManifest struct {

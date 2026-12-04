@@ -336,4 +336,81 @@ func TestCloudEntrySelectsMatchingArchPayloadOverSSH(t *testing.T) {
 		}
 	})
 
+	t.Run("configured build_https_proxy is forwarded to install command", func(t *testing.T) {
+		dir := t.TempDir()
+		amdBody := []byte("amd64-kit-with-proxy")
+		amdDigest := writeFixtureKit(t, dir, "amd64", amdBody)
+		proxy := "http://198.51.100.10:8889"
+		withProxy := profile
+		withProxy.BuildHTTPSProxy = proxy
+
+		f := newDeploySSHFixture(t, "missing:amd64", 0)
+		if _, err := cloudEntryWithPayloadDir(context.Background(), f.client, withProxy, true, func(string) {}, dir); err != nil {
+			t.Fatalf("cloudEntryWithPayloadDir(proxy): %v", err)
+		}
+		_, installCmd := f.upload()
+		wantSuffix := " '" + amdDigest + "' '" + proxy + "'"
+		if !strings.HasSuffix(installCmd, wantSuffix) {
+			t.Fatalf("install command = %q, want suffix %q", installCmd, wantSuffix)
+		}
+	})
+}
+
+func TestStoreBuildHTTPSProxyValidationAndPersistence(t *testing.T) {
+	store := NewStore(t.TempDir())
+	base := HostProfile{
+		Name:     "linux-vps",
+		Host:     "192.0.2.10",
+		Port:     22,
+		User:     "ubuntu",
+		Platform: "linux",
+		Auth:     AuthConfig{Kind: "agent"},
+	}
+
+	for _, valid := range []string{"http://198.51.100.10:8889", "  http://proxy.example.com:3128  "} {
+		p := base
+		p.BuildHTTPSProxy = valid
+		saved, err := store.Upsert(p)
+		if err != nil {
+			t.Fatalf("Upsert(%q) failed: %v", valid, err)
+		}
+		want := strings.TrimSpace(valid)
+		if saved.BuildHTTPSProxy != want {
+			t.Fatalf("saved.BuildHTTPSProxy = %q, want %q", saved.BuildHTTPSProxy, want)
+		}
+		reloaded, err := store.Get(saved.ID)
+		if err != nil {
+			t.Fatalf("Get(%q): %v", saved.ID, err)
+		}
+		if reloaded.BuildHTTPSProxy != want {
+			t.Fatalf("reloaded.BuildHTTPSProxy = %q, want %q", reloaded.BuildHTTPSProxy, want)
+		}
+	}
+
+	for _, invalid := range []string{
+		"https://proxy.example.com:3128",
+		"http://user:pass@proxy.example.com:3128",
+		"http://proxy.example.com:0",
+		"http://proxy.example.com:65536",
+		"http://proxy.example.com",
+		"http://proxy.example.com:3128/path",
+		"http://bad..host:3128",
+	} {
+		p := base
+		p.BuildHTTPSProxy = invalid
+		if _, err := store.Upsert(p); err == nil {
+			t.Fatalf("Upsert(%q) succeeded, want validation error", invalid)
+		}
+	}
+
+	win := base
+	win.Platform = "windows"
+	win.BuildHTTPSProxy = "http://198.51.100.10:8889"
+	savedWin, err := store.Upsert(win)
+	if err != nil {
+		t.Fatalf("Upsert(windows): %v", err)
+	}
+	if savedWin.BuildHTTPSProxy != "" {
+		t.Fatalf("windows BuildHTTPSProxy = %q, want empty", savedWin.BuildHTTPSProxy)
+	}
 }
