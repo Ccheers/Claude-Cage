@@ -39,7 +39,16 @@ func (r *ProfileGuestRunner) resolveSSH() (string, string, error) {
 	if err != nil || len(matches) == 0 {
 		return "", "", fmt.Errorf("未找到本机环境 SSH 配置（请先启动 Cage 环境）")
 	}
-	cfg := matches[0]
+	cfg := ""
+	for _, m := range matches {
+		if filepath.Base(filepath.Dir(m)) != "base" {
+			cfg = m
+			break
+		}
+	}
+	if cfg == "" {
+		cfg = matches[0]
+	}
 	instanceName := filepath.Base(filepath.Dir(cfg))
 	return cfg, "lima-" + instanceName, nil
 }
