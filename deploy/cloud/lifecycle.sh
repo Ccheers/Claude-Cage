@@ -15,6 +15,7 @@ units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 owned() { [[ -f "$root/owner" && $(cat "$root/owner") == "$config" ]]; }
 exists() { [[ -e "$1" || -L "$1" ]]; }
 installed() { owned && [[ -e "$root/ready" ]]; }
+emit_stage() { printf 'CAGE_STAGE:%s\n' "$1" >&2; }
 manual() {
   if [[ "$exe" != cage ]]; then [[ -x "$exe" ]] && printf '%s' "$exe"
   elif command -v cage >/dev/null; then command -v cage
@@ -129,7 +130,20 @@ install)
   if [[ ! -f "$stage/engine-downloads" ]]; then extract_engine; fi
   if [[ -f "$stage/engine-downloads" ]]; then
     mkdir -p "$root/downloads"
+    download_total=$(awk 'NF {n++} END {print n+0}' "$stage/engine-downloads")
+    download_index=0
+    last_download_pct=-1
+    emit_download_pct() {
+      local pct=$1
+      if (( pct < 0 )); then pct=0; elif (( pct > 100 )); then pct=100; fi
+      if (( pct != last_download_pct )); then
+        last_download_pct=$pct
+        emit_stage "cloud_engine_download:$pct"
+      fi
+    }
+    if (( download_total > 0 )); then emit_download_pct 0; fi
     while read -r checksum name url; do
+      [[ -n "${checksum:-}" ]] || continue
       # 两个架构的 Docker 存档同名。按摘要区分缓存及部分下载，避免跨架构续传。
       cached="$root/downloads/$checksum-$name"
       if ! printf '%s  %s\n' "$checksum" "$cached" | sha256sum -c --status - 2>/dev/null; then
@@ -137,6 +151,8 @@ install)
         if [[ -f "$cached.part" ]] && printf '%s  %s\n' "$checksum" "$cached.part" | sha256sum -c --status -; then
           mv "$cached.part" "$cached"
           ln "$cached" "$stage/$name"
+          download_index=$((download_index + 1))
+          if (( download_total > 0 )); then emit_download_pct $((download_index * 100 / download_total)); fi
           continue
         fi
         length=0
@@ -158,11 +174,18 @@ install)
             fi
           done
           [[ "$ok" == true ]] || exit 74
+          if (( download_total > 0 && length > 0 )); then
+            file_pct=$((offset * 100 / length))
+            if (( file_pct > 100 )); then file_pct=100; fi
+            emit_download_pct $(((download_index * 100 + file_pct) / download_total))
+          fi
         done
         printf '%s  %s\n' "$checksum" "$cached.part" | sha256sum -c --status - || { rm -f "$cached.part"; exit 69; }
         mv "$cached.part" "$cached"
       fi
       ln "$cached" "$stage/$name"
+      download_index=$((download_index + 1))
+      if (( download_total > 0 )); then emit_download_pct $((download_index * 100 / download_total)); fi
     done < "$stage/engine-downloads"
   fi
   eng="$root/engine"
@@ -192,6 +215,7 @@ install)
   }
   write_unit "$engine.service" "$stage/cage-container-engine.service"
   write_unit "$unit.service" "$stage/cage-server.service"
+  emit_stage cloud_engine_start
   systemctl --user daemon-reload
   systemctl --user start "$engine.service" || exit 70
   export DOCKER_HOST="unix:///run/user/$(id -u)/$engine/docker.sock" DOCKER_CONFIG="$eng/client"
@@ -200,6 +224,7 @@ install)
   for i in {1..120}; do "$docker" info >/dev/null 2>&1 && break; sleep 1; done
   [[ $("$docker" info --format '{{json .SecurityOptions}} {{.CgroupDriver}} {{.CgroupVersion}}') == *'name=rootless'*' systemd 2' ]] || exit 70
   image_file="$root/image-id"
+  emit_stage cloud_base_image
   if [[ -f "$stage/engine-downloads" ]]; then
     if [[ ! -f "$image_file" ]]; then
       base=$(sed -n 's/^ARG BASE_IMAGE=//p' "$stage/deploy/cloud/Dockerfile.guest")
@@ -222,7 +247,8 @@ install)
       CAGE_DEBIAN_MIRROR="$mirror" CAGE_CONTAINER_ENGINE="$docker" CAGE_SERVER_BINARY="$root/bin/cage" CAGE_GUEST_BASE_IMAGE="$base_id" \
         CAGE_IMAGE_BUILD_DIR="$root/build" CAGE_IMAGE_ID_OUTPUT="$root/image-id.new" \
         CAGE_BUILD_HTTPS_PROXY="$build_https_proxy" \
-        bash "$stage/deploy/cloud/build-guest.sh" >> "$root/build.log" 2>&1 || exit 76
+        CAGE_PROGRESS_FD=3 \
+        bash "$stage/deploy/cloud/build-guest.sh" 3>&2 >> "$root/build.log" 2>&1 || exit 76
       image_file="$root/image-id.new"
     fi
     image=$(cat "$image_file")
@@ -238,6 +264,7 @@ install)
     exit 78
   fi
   if [[ "$image_file" == "$root/image-id.new" ]]; then mv "$image_file" "$root/image-id"; fi
+  emit_stage cloud_setup
   cage="$root/bin/cage"
   [[ -e "$config" ]] || "$cage" init >/dev/null
   printf '{"engine":"docker","executable":"%s","socket":"%s","image":"%s","cpus":2,"memory_bytes":4294967296}\n' "$docker" "$DOCKER_HOST" "$image" | "$cage" container-configure --json >/dev/null

@@ -110,6 +110,7 @@ type deploySSHFixture struct {
 	mu           sync.Mutex
 	probeOutput  string
 	installExit  uint32
+	installStderr string
 	uploaded     []byte
 	installCmd   string
 	manifestJSON []byte
@@ -221,6 +222,9 @@ func (f *deploySSHFixture) handleSession(channel ssh.Channel, requests <-chan *s
 			code = 0
 		case strings.Contains(payload.Command, "'cage-cloud' 'install'"):
 			data, _ := io.ReadAll(channel)
+			if f.installStderr != "" {
+				_, _ = io.WriteString(channel.Stderr(), f.installStderr)
+			}
 			f.mu.Lock()
 			f.uploaded = data
 			f.installCmd = payload.Command
@@ -354,6 +358,80 @@ func TestCloudEntrySelectsMatchingArchPayloadOverSSH(t *testing.T) {
 			t.Fatalf("install command = %q, want suffix %q", installCmd, wantSuffix)
 		}
 	})
+
+	t.Run("install streams remote checkpoint markers from stderr", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFixtureKit(t, dir, "amd64", []byte("amd64-kit-progress"))
+		f := newDeploySSHFixture(t, "missing:amd64", 0)
+		f.installStderr = strings.Join([]string{
+			"noise line ignored",
+			"CAGE_STAGE:cloud_engine_download:0",
+			"CAGE_STAGE:cloud_engine_download:50",
+			"CAGE_STAGE:cloud_engine_download:100",
+			"CAGE_STAGE:cloud_engine_start",
+			"CAGE_STAGE:cloud_base_image",
+			"CAGE_STAGE:cloud_build_base",
+			"CAGE_STAGE:cloud_build_tools",
+			"CAGE_STAGE:cloud_build_commit",
+			"CAGE_STAGE:cloud_setup",
+			"CAGE_STAGE:unknown_stage",
+			"",
+		}, "\n")
+		var phases []string
+		if _, err := cloudEntryWithPayloadDir(context.Background(), f.client, profile, true, func(p string) {
+			phases = append(phases, p)
+		}, dir); err != nil {
+			t.Fatalf("cloudEntryWithPayloadDir: %v", err)
+		}
+		got := strings.Join(phases, ",")
+		for _, want := range []string{
+			"cloud_engine_download_0",
+			"cloud_engine_download_50",
+			"cloud_engine_download_100",
+			"cloud_engine_start",
+			"cloud_base_image",
+			"cloud_build_base",
+			"cloud_build_tools",
+			"cloud_build_commit",
+			"cloud_setup",
+			"server_handshake",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("phases %q missing %q", got, want)
+			}
+		}
+		if strings.Contains(got, "unknown_stage") {
+			t.Errorf("phases %q unexpectedly included unknown_stage", got)
+		}
+	})
+}
+
+func TestStageProgressWriterHandlesChunksBoundsAndValidation(t *testing.T) {
+	var got []string
+	w := newStageProgressWriter(func(phase string) {
+		got = append(got, phase)
+	})
+	chunks := []string{
+		"CAGE_STAGE:cloud_engine_",
+		"download:25\r\n",
+		"CAGE_STAGE:cloud_engine_download:25\n", // duplicate ignored
+		"CAGE_STAGE:cloud_engine_download:101\n",
+		"CAGE_STAGE:cloud_engine_download:-1\n",
+		"CAGE_STAGE:cloud_engine_start:10\n",
+		strings.Repeat("x", stageProgressLineLimit+50) + "\n",
+		"CAGE_STAGE:cloud_build_tools\n",
+		"CAGE_STAGE:cloud_setup", // trailing line without newline
+	}
+	for _, chunk := range chunks {
+		if _, err := w.Write([]byte(chunk)); err != nil {
+			t.Fatalf("Write: %v", err)
+		}
+	}
+	w.Flush()
+	want := []string{"cloud_engine_download_25", "cloud_build_tools", "cloud_setup"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("got %v, want %v", got, want)
+	}
 }
 
 func TestStoreBuildHTTPSProxyValidationAndPersistence(t *testing.T) {

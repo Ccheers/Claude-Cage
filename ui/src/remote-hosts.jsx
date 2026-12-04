@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { api, native, nativeAvailable } from "./api";
 import { setClientContext } from "./client-context.mjs";
+import {
+  cloudDeployProgress,
+  cloudPhaseLabel,
+  isCloudDeployPhase,
+} from "./cloud-deploy-progress.mjs";
 import { Modal } from "./modal";
 import { applyInterfaceLanguage } from "./interface-language.mjs";
 import { HostForm } from "./remote-host-form";
@@ -186,6 +191,7 @@ function Environment({ context, refresh, children }) {
   const [error, setError] = useState("");
   const [obsoleteFailure, setObsoleteFailure] = useState("");
   const [password, setPassword] = useState("");
+  const [deployConnectionID, setDeployConnectionID] = useState("");
   const runningAction = useRef(false);
   const serial = useRef(0);
   const secretForTrust = useRef(null);
@@ -215,9 +221,23 @@ function Environment({ context, refresh, children }) {
     ["host_key_unknown", "host_key_changed"].includes(connection.error_code);
   const needsDeploy = connectionHostID === selected && connection?.error_code === "deployment_required";
   const phase = connection?.phase || "";
-  const connectingLabel = phase.startsWith("cloud_upload_")
-    ? translate("正在上传部署包 {0}%", phase.slice("cloud_upload_".length))
-    : translate({ cloud_install: "正在安装云端环境…", cloud_detect: "正在检测服务器…", cloud_start: "正在启动服务…" }[phase] || "正在验证…");
+  const activeDeploy = Boolean(
+    connection?.connection_id && connection.connection_id === deployConnectionID,
+  );
+  const connectingLabel = cloudPhaseLabel(phase, tr);
+  const deployProgress =
+    (!connectionHostID || connectionHostID === selected) &&
+    (connection?.state === "connecting" || connection?.state === "failed")
+      ? cloudDeployProgress(phase, {
+          failed: connection?.state === "failed",
+          activeDeploy,
+        })
+      : null;
+  useEffect(() => {
+    if (connection?.connection_id && isCloudDeployPhase(phase) && connection.connection_id !== deployConnectionID) {
+      setDeployConnectionID(connection.connection_id);
+    }
+  }, [connection?.connection_id, phase, deployConnectionID]);
   const hostName = remote
     ? context.name || "远程主机"
     : local
@@ -720,6 +740,40 @@ function Environment({ context, refresh, children }) {
                                 : needsDeploy ? tr("部署并连接") : tr("连接此主机")}
                             </button>
                           )
+                        )}
+                        {deployProgress && (
+                          <div
+                            className={`cloud-deploy-progress${deployProgress.failed ? " is-failed" : ""}`}
+                            role="status"
+                            aria-live="polite"
+                          >
+                            <div className="cloud-deploy-header">
+                              <span>{connectingLabel}</span>
+                              <strong>{deployProgress.percent}%</strong>
+                            </div>
+                            <div
+                              className="cloud-deploy-meter"
+                              role="progressbar"
+                              aria-valuenow={deployProgress.percent}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-label={tr("云端部署进度")}
+                            >
+                              <span style={{ width: `${deployProgress.percent}%` }} />
+                            </div>
+                            <ol className="cloud-deploy-steps">
+                              {deployProgress.steps.map((step) => (
+                                <li
+                                  key={step.id}
+                                  className={`is-${step.status}`}
+                                  aria-current={step.status === "active" ? "step" : undefined}
+                                >
+                                  <span className="cloud-deploy-dot" aria-hidden="true" />
+                                  <span>{tr(step.label)}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
                         )}
                         <div className="remote-button-row">
                           <button

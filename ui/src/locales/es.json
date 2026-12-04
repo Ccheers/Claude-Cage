@@ -3724,5 +3724,22 @@
   "正在同步…": "Sincronizando…",
   "会话同步配置已保存。": "Configuración de sincronización de sesiones guardada.",
   "本次扫描 {0} 个文件，上传 {1} 个，跳过 {2} 个。": "Escaneados {0} archivos, subidos {1}, omitidos {2}.",
-  "上次成功同步：{0}（累计上传 {1} 个文件）": "Última sincronización correcta: {0} ({1} archivos subidos en total)"
+  "上次成功同步：{0}（累计上传 {1} 个文件）": "Última sincronización correcta: {0} ({1} archivos subidos en total)",
+  "云端部署进度": "Progreso del despliegue en la nube",
+  "上传部署包": "Subir paquete de despliegue",
+  "下载容器引擎": "Descargar motor de contenedores",
+  "启动容器引擎": "Iniciar motor de contenedores",
+  "拉取基础镜像": "Descargar imagen base",
+  "构建系统基础层": "Construir capa base del sistema",
+  "安装开发工具": "Instalar herramientas de desarrollo",
+  "提交环境镜像": "Confirmar imagen del entorno",
+  "初始化并启动服务": "Inicializar e iniciar el servicio",
+  "正在下载容器引擎 {0}%": "Descargando motor de contenedores {0}%",
+  "正在下载容器引擎…": "Descargando motor de contenedores…",
+  "正在启动容器引擎…": "Iniciando motor de contenedores…",
+  "正在拉取基础镜像…": "Descargando imagen base…",
+  "正在构建系统基础层…": "Construyendo capa base del sistema…",
+  "正在安装开发工具…": "Instalando herramientas de desarrollo…",
+  "正在提交环境镜像…": "Confirmando imagen del entorno…",
+  "正在初始化并启动服务…": "Inicializando e iniciando el servicio…"
 }

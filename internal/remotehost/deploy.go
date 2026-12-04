@@ -17,13 +17,20 @@ import (
 )
 
 func runSSH(client *ssh.Client, command string, input io.Reader) ([]byte, error) {
+	return runSSHWithStderr(client, command, input, io.Discard)
+}
+
+func runSSHWithStderr(client *ssh.Client, command string, input io.Reader, stderr io.Writer) ([]byte, error) {
 	session, err := client.NewSession()
 	if err != nil {
 		return nil, err
 	}
 	defer session.Close()
 	out := &limitedOutput{limit: 64 << 10}
-	session.Stdout, session.Stderr, session.Stdin = out, io.Discard, input
+	if stderr == nil {
+		stderr = io.Discard
+	}
+	session.Stdout, session.Stderr, session.Stdin = out, stderr, input
 	err = session.Run(command)
 	return out.Bytes(), err
 }
@@ -94,6 +101,95 @@ func (p *uploadProgress) Write(data []byte) (int, error) {
 		}
 	}
 	return len(data), nil
+}
+
+// stageProgressWriter extracts CAGE_STAGE:<id>[:<pct>] checkpoint markers from
+// remote deployment stderr while discarding arbitrary tool output and bounding
+// per-line buffering.
+type stageProgressWriter struct {
+	phase    func(string)
+	buf      []byte
+	overflow bool
+	last     string
+}
+
+const stageProgressLineLimit = 256
+
+func newStageProgressWriter(phase func(string)) *stageProgressWriter {
+	return &stageProgressWriter{phase: phase}
+}
+
+func parseCloudStage(line string) (string, bool) {
+	const prefix = "CAGE_STAGE:"
+	if !strings.HasPrefix(line, prefix) {
+		return "", false
+	}
+	body := strings.TrimSpace(line[len(prefix):])
+	if body == "" {
+		return "", false
+	}
+	stage, extra, hasExtra := strings.Cut(body, ":")
+	switch stage {
+	case "cloud_engine_download":
+		if !hasExtra {
+			return stage, true
+		}
+		pct, err := strconv.Atoi(extra)
+		if err != nil || pct < 0 || pct > 100 {
+			return "", false
+		}
+		return "cloud_engine_download_" + strconv.Itoa(pct), true
+	case "cloud_engine_start", "cloud_base_image", "cloud_build_base", "cloud_build_tools", "cloud_build_commit", "cloud_setup":
+		if hasExtra {
+			return "", false
+		}
+		return stage, true
+	default:
+		return "", false
+	}
+}
+
+func (w *stageProgressWriter) emitLine(line string) {
+	if w.phase == nil {
+		return
+	}
+	mapped, ok := parseCloudStage(strings.TrimSuffix(line, "\r"))
+	if !ok || mapped == w.last {
+		return
+	}
+	w.last = mapped
+	w.phase(mapped)
+}
+
+func (w *stageProgressWriter) Write(p []byte) (int, error) {
+	for _, b := range p {
+		if b == '\n' {
+			if !w.overflow {
+				w.emitLine(string(w.buf))
+			}
+			w.buf = w.buf[:0]
+			w.overflow = false
+			continue
+		}
+		if w.overflow {
+			continue
+		}
+		if len(w.buf) >= stageProgressLineLimit {
+			w.buf = w.buf[:0]
+			w.overflow = true
+			continue
+		}
+		w.buf = append(w.buf, b)
+	}
+	return len(p), nil
+}
+
+func (w *stageProgressWriter) Flush() {
+	if !w.overflow && len(w.buf) > 0 {
+		w.emitLine(string(w.buf))
+	}
+	w.buf = w.buf[:0]
+	w.overflow = false
 }
 
 func cloudEntry(ctx context.Context, client *ssh.Client, p HostProfile, deploy bool, phase func(string)) ([]byte, error) {
@@ -170,7 +266,10 @@ func cloudEntryWithPayloadDir(ctx context.Context, client *ssh.Client, p HostPro
 		if p.BuildHTTPSProxy != "" {
 			installArgs = append(installArgs, p.BuildHTTPSProxy)
 		}
-		if _, err = runSSH(client, lifecycleCommand(p, "install", installArgs...), input); err != nil {
+		stageWriter := newStageProgressWriter(phase)
+		_, err = runSSHWithStderr(client, lifecycleCommand(p, "install", installArgs...), input, stageWriter)
+		stageWriter.Flush()
+		if err != nil {
 			return nil, deploymentError(err)
 		}
 	case "manual", "managed":
