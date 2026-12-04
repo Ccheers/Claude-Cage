@@ -550,6 +550,17 @@ printf '%s\\n' "$@"
                                 cwd=self.home, text=True, capture_output=True, check=True)
         self.assertEqual(json.loads(result.stdout)["email"], self.email)
 
+    def test_libexec_installed_account_finds_bin_client_runtime(self):
+        prefix = self.home / "usr-local"
+        (prefix / "libexec").mkdir(parents=True)
+        (prefix / "bin").mkdir(parents=True)
+        account = prefix / "libexec/claude-account"
+        account.write_bytes(source.read_bytes())
+        (prefix / "bin/client_runtime.py").write_bytes(source.with_name("client_runtime.py").read_bytes())
+        result = subprocess.run([sys.executable, str(account), "snapshot", FIRST], env=self.env,
+                                cwd=self.home, text=True, capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["email"], self.email)
+
     def test_default_drops_an_inherited_config_dir_naming_home_claude(self):
         # The session channel exports CLAUDE_CONFIG_DIR, through a symlink,
         # for the default ~/.claude; Claude must still read ~/.claude.json (#662).
