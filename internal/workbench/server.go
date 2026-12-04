@@ -85,6 +85,7 @@ type Server struct {
 	shutdown                                         func()
 	claudeAccounts                                   claudeAccountManager
 	tokenUsage                                       tokenUsageService
+	sessionSync                                      sessionSyncService
 	accountNetworks                                  accountNetworks
 	favoriteStore                                    favoriteStore
 	diagnosticMu                                     sync.Mutex
@@ -370,6 +371,9 @@ func serve(configPath string, clientOnly bool, fullConfigPath string) (returned 
 	if s.desktopEntry {
 		go s.watchDesktopOwners(serveDone)
 	}
+	if workload {
+		go s.runSessionSyncLoop(serveDone)
+	}
 	go func() {
 		select {
 		case <-signals.Done():
@@ -475,6 +479,9 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("POST /api/claude-account-browsers", s.newAccountBrowser)
 	mux.HandleFunc("GET /api/token-usage", s.usage().get)
 	mux.HandleFunc("POST /api/token-usage", s.usage().mutate)
+	mux.HandleFunc("GET /api/session-sync", s.getSessionSync)
+	mux.HandleFunc("PUT /api/session-sync", s.putSessionSync)
+	mux.HandleFunc("POST /api/session-sync/run", s.runSessionSyncNow)
 	mux.HandleFunc("GET /api/vault", s.vaultList)
 	mux.HandleFunc("POST /api/vault", s.vaultMutation)
 	mux.HandleFunc("POST /api/vault/browser", s.vaultBrowser)

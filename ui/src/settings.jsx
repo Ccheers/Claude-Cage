@@ -42,6 +42,7 @@ import { EnvironmentCache } from "./environment-cache";
 import { EnvironmentDeviceReset } from "./environment-device-reset";
 import { ResourceSettings } from "./resources";
 import { DiagnosticSettings } from "./diagnostics.jsx";
+import { SessionSyncSettings } from "./session-sync-settings.jsx";
 import { AccountSettings } from "./account";
 import { AboutSettings } from "./about-settings";
 import { useTranslation } from "./interface-language.mjs";
@@ -879,6 +880,7 @@ export function SettingsPanel({
                   />
                 )}
                 {!status.storage_recovery?.required && <ResourceSettings status={status} onConfirm={onConfirm} onDirtyChange={setResourceDirty} />}
+                <SessionSyncSettings ready={status.ready && !busy} />
                 <DiagnosticSettings />
                 {status.can_restore && (
                   <button
