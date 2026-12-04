@@ -8,52 +8,96 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Lee-xeo/Claude-Cage/internal/host"
 )
 
 const (
+	DefaultEndpoint        = "https://joymaas-internal.123u.com"
 	DefaultIntervalSeconds = 300
 	MinIntervalSeconds     = 30
 	MaxIntervalSeconds     = 86400
 	DefaultCooldownSeconds = 30
 	MaxCooldownSeconds     = 3600
+	TokenRefreshLeadTime   = 7 * 24 * time.Hour
 )
 
-// Config stores host-side joy-maas OpenAPI session sync settings.
+// DefaultJoyMaasEndpoint returns the built-in JoyMaaS base URL, allowing
+// CAGE_JOYMAAS_ENDPOINT to override it for staging/testing.
+func DefaultJoyMaasEndpoint() string {
+	if env := strings.TrimRight(strings.TrimSpace(os.Getenv("CAGE_JOYMAAS_ENDPOINT")), "/"); env != "" {
+		return env
+	}
+	return DefaultEndpoint
+}
+
+// Config stores host-side joy-maas session sync credentials (OAuth JWT preferred;
+// optional AK/SK retained for headless CLI compatibility).
 // Stored privately on the control host (0600) and never exposed inside the guest.
 type Config struct {
-	Enabled         bool   `json:"enabled"`
-	Endpoint        string `json:"endpoint"`
-	AK              string `json:"ak"`
-	SK              string `json:"sk"`
-	Algorithm       string `json:"algorithm,omitempty"`
-	UserID          int64  `json:"user_id"`
-	IntervalSeconds int    `json:"interval_seconds,omitempty"`
-	CooldownSeconds int    `json:"cooldown_seconds,omitempty"`
+	Enabled         bool      `json:"enabled"`
+	Endpoint        string    `json:"endpoint"`
+	Token           string    `json:"token,omitempty"`
+	TokenExpiresAt  time.Time `json:"token_expires_at,omitempty"`
+	UserName        string    `json:"user_name,omitempty"`
+	UserEmail       string    `json:"user_email,omitempty"`
+	AK              string    `json:"ak,omitempty"`
+	SK              string    `json:"sk,omitempty"`
+	Algorithm       string    `json:"algorithm,omitempty"`
+	UserID          int64     `json:"user_id"`
+	IntervalSeconds int       `json:"interval_seconds,omitempty"`
+	CooldownSeconds int       `json:"cooldown_seconds,omitempty"`
 }
 
 // PublicConfig is the redacted view safe for status APIs and CLI output.
 type PublicConfig struct {
-	Enabled         bool   `json:"enabled"`
-	Endpoint        string `json:"endpoint"`
-	AK              string `json:"ak"`
-	HasSK           bool   `json:"has_sk"`
-	Algorithm       string `json:"algorithm"`
-	UserID          int64  `json:"user_id"`
-	IntervalSeconds int    `json:"interval_seconds"`
-	CooldownSeconds int    `json:"cooldown_seconds"`
+	Enabled         bool       `json:"enabled"`
+	Authenticated   bool       `json:"authenticated"`
+	Endpoint        string     `json:"endpoint"`
+	UserID          int64      `json:"user_id"`
+	UserName        string     `json:"user_name,omitempty"`
+	UserEmail       string     `json:"user_email,omitempty"`
+	TokenExpiresAt  *time.Time `json:"token_expires_at,omitempty"`
+	AK              string     `json:"ak,omitempty"`
+	HasSK           bool       `json:"has_sk,omitempty"`
+	Algorithm       string     `json:"algorithm,omitempty"`
+	IntervalSeconds int        `json:"interval_seconds"`
+	CooldownSeconds int        `json:"cooldown_seconds"`
+}
+
+func (c Config) HasValidOAuth(now time.Time) bool {
+	if c.Token == "" || c.UserID <= 0 {
+		return false
+	}
+	return c.TokenExpiresAt.IsZero() || now.Before(c.TokenExpiresAt)
+}
+
+func (c Config) HasAuth(now time.Time) bool {
+	if c.HasValidOAuth(now) {
+		return true
+	}
+	return c.AK != "" && c.SK != "" && c.UserID > 0
 }
 
 func (c Config) Public() PublicConfig {
 	n := c.withDefaults()
+	var exp *time.Time
+	if !n.TokenExpiresAt.IsZero() {
+		t := n.TokenExpiresAt.UTC()
+		exp = &t
+	}
 	return PublicConfig{
-		Enabled:         n.Enabled,
+		Enabled:         true,
+		Authenticated:   n.HasValidOAuth(time.Now()),
 		Endpoint:        n.Endpoint,
+		UserID:          n.UserID,
+		UserName:        n.UserName,
+		UserEmail:       n.UserEmail,
+		TokenExpiresAt:  exp,
 		AK:              n.AK,
 		HasSK:           n.SK != "",
 		Algorithm:       n.Algorithm,
-		UserID:          n.UserID,
 		IntervalSeconds: n.IntervalSeconds,
 		CooldownSeconds: n.CooldownSeconds,
 	}
@@ -61,15 +105,19 @@ func (c Config) Public() PublicConfig {
 
 func (c Config) withDefaults() Config {
 	c.Endpoint = strings.TrimRight(strings.TrimSpace(c.Endpoint), "/")
+	if c.Endpoint == "" {
+		c.Endpoint = DefaultJoyMaasEndpoint()
+	}
+	c.Token = strings.TrimSpace(c.Token)
 	c.AK = strings.TrimSpace(c.AK)
 	c.SK = strings.TrimSpace(c.SK)
 	c.Algorithm = strings.ToLower(strings.TrimSpace(c.Algorithm))
 	if c.Algorithm == "" {
 		c.Algorithm = "sha256"
 	}
-	if c.IntervalSeconds == 0 {
-		c.IntervalSeconds = DefaultIntervalSeconds
-	}
+	// Sync is always enabled on a fixed 300s interval.
+	c.Enabled = true
+	c.IntervalSeconds = DefaultIntervalSeconds
 	if c.CooldownSeconds < 0 {
 		c.CooldownSeconds = DefaultCooldownSeconds
 	}
@@ -83,9 +131,6 @@ func (c Config) NormalizeAndValidate() (Config, error) {
 	default:
 		return c, fmt.Errorf("不支持的签名算法 %q（仅支持 sha256/md5/crc32）", c.Algorithm)
 	}
-	if c.IntervalSeconds < MinIntervalSeconds || c.IntervalSeconds > MaxIntervalSeconds {
-		return c, fmt.Errorf("同步间隔须在 %d–%d 秒之间", MinIntervalSeconds, MaxIntervalSeconds)
-	}
 	if c.CooldownSeconds > MaxCooldownSeconds {
 		return c, fmt.Errorf("静默冷却时间不能超过 %d 秒", MaxCooldownSeconds)
 	}
@@ -93,17 +138,6 @@ func (c Config) NormalizeAndValidate() (Config, error) {
 		u, err := url.Parse(c.Endpoint)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return c, errors.New("JoyMaaS 地址须为有效的 http:// 或 https:// URL")
-		}
-	}
-	if c.Enabled {
-		if c.Endpoint == "" {
-			return c, errors.New("启用同步时必须填写 JoyMaaS 地址")
-		}
-		if c.AK == "" || c.SK == "" {
-			return c, errors.New("启用同步时必须填写 OpenAPI AK 和 SK")
-		}
-		if c.UserID <= 0 {
-			return c, errors.New("启用同步时必须填写有效的 JoyMaaS 用户 ID")
 		}
 	}
 	return c, nil

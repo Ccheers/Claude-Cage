@@ -237,6 +237,23 @@ func (g *remoteGateway) hostInUse(id string) bool {
 	return inUse(c.State) || (c.Candidate != nil && inUse(c.Candidate.Connection))
 }
 
+func (g *remoteGateway) activeSession() (*remotehost.Session, error) {
+	if g.desktop != nil {
+		g.desktop.mu.RLock()
+		active := g.desktop.active
+		g.desktop.mu.RUnlock()
+		if active == nil {
+			return nil, nil
+		}
+		return active.acquire()
+	}
+	snap := g.manager.Snapshot()
+	if snap.State != "connected" || snap.ConnectionID == "" {
+		return nil, nil
+	}
+	return g.manager.Acquire(snap.ConnectionID)
+}
+
 func requestConnection(r *http.Request) string {
 	if value := r.Header.Get(connectionHeader); value != "" {
 		return value
