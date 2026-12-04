@@ -37,6 +37,10 @@ func runHostUpdate(ctx context.Context, config string, opts hostUpdateOptions, s
 	if err != nil {
 		return err
 	}
+	if release.Phase == "current" && release.Message == appupdate.ChannelDisabledMessage {
+		fmt.Fprintf(stdout, "Cage %s：%s。\n", release.CurrentVersion, release.Message)
+		return nil
+	}
 	if release.Phase == "current" {
 		fmt.Fprintf(stdout, "Cage %s 已是当前更新通道的最新版本。\n", release.CurrentVersion)
 		return nil

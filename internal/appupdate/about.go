@@ -37,6 +37,10 @@ type AboutCheck struct {
 // CheckAbout only reads metadata. It never downloads, installs, or changes the
 // native updater's stable/prerelease channel.
 func CheckAbout(ctx context.Context, configPath string) AboutCheck {
+	if !channelEnabled {
+		disabled := CheckItem{Status: "disabled"}
+		return AboutCheck{Build: version.CurrentBuild(), Source: disabled, Release: disabled, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
 	defer cancel()
 	b := version.CurrentBuild()
