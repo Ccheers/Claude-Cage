@@ -3713,5 +3713,22 @@
   "新名称": "nouveau nom",
   "知道了": "Compris",
   "首次部署下载代理（可选）": "Proxy de téléchargement pour le premier déploiement (facultatif)",
-  "仅用于首次云端部署下载工具，填写无凭据的 http://主机:端口。留空时沿用服务器配置，不影响工作台代理。": "Utilisé uniquement pour télécharger les outils lors du premier déploiement cloud. Indiquez http://host:port sans identifiants. Laissez vide pour utiliser la configuration du serveur ; cela n'affecte pas le proxy de l'espace de travail."
+  "仅用于首次云端部署下载工具，填写无凭据的 http://主机:端口。留空时沿用服务器配置，不影响工作台代理。": "Utilisé uniquement pour télécharger les outils lors du premier déploiement cloud. Indiquez http://host:port sans identifiants. Laissez vide pour utiliser la configuration du serveur ; cela n'affecte pas le proxy de l'espace de travail.",
+  "云端部署进度": "Progression du déploiement cloud",
+  "上传部署包": "Envoi du paquet de déploiement",
+  "下载容器引擎": "Téléchargement du moteur de conteneurs",
+  "启动容器引擎": "Démarrage du moteur de conteneurs",
+  "拉取基础镜像": "Téléchargement de l'image de base",
+  "构建系统基础层": "Construction de la couche système de base",
+  "安装开发工具": "Installation des outils de développement",
+  "提交环境镜像": "Enregistrement de l'image d'environnement",
+  "初始化并启动服务": "Initialisation et démarrage du service",
+  "正在下载容器引擎 {0}%": "Téléchargement du moteur de conteneurs {0}%",
+  "正在下载容器引擎…": "Téléchargement du moteur de conteneurs…",
+  "正在启动容器引擎…": "Démarrage du moteur de conteneurs…",
+  "正在拉取基础镜像…": "Téléchargement de l'image de base…",
+  "正在构建系统基础层…": "Construction de la couche système de base…",
+  "正在安装开发工具…": "Installation des outils de développement…",
+  "正在提交环境镜像…": "Enregistrement de l'image d'environnement…",
+  "正在初始化并启动服务…": "Initialisation et démarrage du service…"
 }

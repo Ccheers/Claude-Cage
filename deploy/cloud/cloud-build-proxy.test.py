@@ -112,6 +112,40 @@ esac
                 self.assertNotIn(proxy, result.stderr)
                 self.assertFalse(self.docker_log.exists())
 
+    def test_progress_fd_emits_build_checkpoints_in_order(self):
+        read_fd, write_fd = os.pipe()
+        try:
+            result = subprocess.run(
+                ["bash", str(self.build)],
+                env={
+                    "HOME": str(self.root), "PATH": str(self.commands) + os.pathsep + os.environ["PATH"],
+                    "XDG_CONFIG_HOME": str(self.xdg), "CAGE_SERVER_BINARY": str(self.commands / "cage"),
+                    "CAGE_CONTAINER_ENGINE": str(self.commands / "docker"),
+                    "CAGE_DEBIAN_MIRROR": "http://deb.debian.org",
+                    "CAGE_IMAGE_ID_OUTPUT": str(self.root / "image-id"), "TEST_DOCKER_LOG": str(self.docker_log),
+                    "CAGE_PROGRESS_FD": str(write_fd),
+                },
+                pass_fds=(write_fd,),
+                capture_output=True, text=True, timeout=10, check=False,
+            )
+            os.close(write_fd)
+            write_fd = -1
+            with os.fdopen(read_fd, "r", encoding="utf-8") as stream:
+                read_fd = -1
+                markers = stream.read().splitlines()
+        finally:
+            if write_fd >= 0:
+                os.close(write_fd)
+            if read_fd >= 0:
+                os.close(read_fd)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            markers,
+            ["CAGE_STAGE:cloud_build_base", "CAGE_STAGE:cloud_build_tools", "CAGE_STAGE:cloud_build_commit"],
+        )
+        self.assertNotIn("CAGE_STAGE:", result.stdout)
+        self.assertNotIn("CAGE_STAGE:", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
