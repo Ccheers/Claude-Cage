@@ -510,6 +510,7 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("POST /api/client/about", s.appAbout)
 	mux.HandleFunc("GET /api/client/joymaas-auth", s.getJoyMaasAuth)
 	mux.HandleFunc("POST /api/client/joymaas-auth/start", s.startJoyMaasAuth)
+	mux.HandleFunc("POST /api/client/joymaas-auth/cancel", s.cancelJoyMaasAuth)
 	mux.HandleFunc("GET /api/client/joymaas-auth/callback", s.callbackJoyMaasAuth)
 	mux.HandleFunc("GET /api/client/language", s.interfaceLanguage)
 	mux.HandleFunc("POST /api/client/language", s.interfaceLanguage)
@@ -675,7 +676,7 @@ func (s *Server) handler() http.Handler {
 		// Shell preferences and metadata belong to this computer, even while an
 		// SSH workload is selected. They use local session authentication.
 		if r.URL.Path == "/api/client/about" || r.URL.Path == "/api/client/language" || r.URL.Path == "/api/client/notifications" ||
-			r.URL.Path == "/api/client/joymaas-auth" || r.URL.Path == "/api/client/joymaas-auth/start" || r.URL.Path == "/api/client/joymaas-auth/callback" ||
+			r.URL.Path == "/api/client/joymaas-auth" || r.URL.Path == "/api/client/joymaas-auth/start" || r.URL.Path == "/api/client/joymaas-auth/cancel" || r.URL.Path == "/api/client/joymaas-auth/callback" ||
 			r.URL.Path == "/api/client/approvals/events" || strings.HasPrefix(r.URL.Path, "/api/client/approvals/") {
 			mux.ServeHTTP(w, r)
 			return

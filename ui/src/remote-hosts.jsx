@@ -152,16 +152,20 @@ export function ClientRoot({ children }) {
       window.removeEventListener("cage-window-visibility", shown);
     };
   }, [refresh]);
+  const handleJoyMaasAuthenticated = useCallback(
+    (auth) => {
+      setJoyMaasAuth(auth);
+      void refresh();
+    },
+    [refresh],
+  );
   if (!languageReady) return null;
   if (joyMaasAuth && !joyMaasAuth.authenticated) {
     return (
       <div className="client-shell">
         <JoyMaasLoginGate
           initialAuth={joyMaasAuth}
-          onAuthenticated={(auth) => {
-            setJoyMaasAuth(auth);
-            void refresh();
-          }}
+          onAuthenticated={handleJoyMaasAuthenticated}
         />
       </div>
     );
