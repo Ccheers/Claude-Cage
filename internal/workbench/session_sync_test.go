@@ -2,6 +2,7 @@ package workbench
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -147,6 +148,19 @@ func TestJoyMaasOAuthStartCallbackAndAuthPush(t *testing.T) {
 	if rr2.Code != http.StatusOK || !strings.Contains(rr2.Body.String(), `"authenticated":true`) || strings.Contains(rr2.Body.String(), "jwt-from-oauth") {
 		t.Fatalf("post-login status = %d body=%s", rr2.Code, rr2.Body.String())
 	}
+	// Without the desktop window's trusted-view proof, no account identity.
+	if !strings.Contains(rr2.Body.String(), `"account":null`) {
+		t.Fatalf("untrusted view received account identity: %s", rr2.Body.String())
+	}
+	// The desktop window derives the Cage account from JoyMaaS: md5("88").
+	s.desktopEntry, s.token = true, "controller-token"
+	trusted := httptest.NewRequest(http.MethodGet, "/api/client/joymaas-auth", nil)
+	trusted.AddCookie(&http.Cookie{Name: s.cookieName() + "-desktop", Value: trustedViewProof(s.token)})
+	rr2b := httptest.NewRecorder()
+	s.getJoyMaasAuth(rr2b, trusted)
+	if !strings.Contains(rr2b.Body.String(), `"account":{"password":"2a38a4a9316c49e5a833517c45d31070","username":"Eric"}`) {
+		t.Fatalf("trusted view account identity missing: %s", rr2b.Body.String())
+	}
 
 	// Push to remote/local target via PUT /api/session-sync/auth.
 	remoteProfile := t.TempDir()
@@ -169,4 +183,100 @@ func TestJoyMaasOAuthStartCallbackAndAuthPush(t *testing.T) {
 	if err != nil || remoteCfg.Token != "jwt-from-oauth" || remoteCfg.UserID != 88 || !remoteCfg.Enabled || remoteCfg.IntervalSeconds != 300 {
 		t.Fatalf("remote saved config mismatch: %+v err=%v", remoteCfg, err)
 	}
+}
+
+func TestJoyMaasOAuthPendingLifecycle(t *testing.T) {
+	t.Setenv("CAGE_JOYMAAS_ENDPOINT", "https://joymaas.example")
+	s := &Server{profile: t.TempDir(), origin: "http://localhost:18999"}
+	var openedURL string
+	s.joyMaasAuth.openBrowser = func(u string) error {
+		openedURL = u
+		return errors.New("no browser")
+	}
+	authStatus := func() map[string]any {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.getJoyMaasAuth(rr, httptest.NewRequest(http.MethodGet, "/api/client/joymaas-auth", nil))
+		var out map[string]any
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+			t.Fatalf("status body: %v", err)
+		}
+		return out
+	}
+	start := func() map[string]any {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.startJoyMaasAuth(rr, httptest.NewRequest(http.MethodPost, "/api/client/joymaas-auth/start", nil))
+		var out map[string]any
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+			t.Fatalf("start body: %v", err)
+		}
+		return out
+	}
+
+	// A browser that cannot be opened is reported so the gate can show the link.
+	started := start()
+	if started["browser_opened"] != false || started["auth_url"] != openedURL || started["pending_until"] == nil {
+		t.Fatalf("start reply = %+v", started)
+	}
+	if st := authStatus(); st["pending"] != true || st["pending_until"] == nil {
+		t.Fatalf("pending status = %+v", st)
+	}
+
+	// Cancel abandons the request: a late callback for it is refused.
+	state := mustQuery(t, openedURL, "client_state")
+	s.cancelJoyMaasAuth(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/client/joymaas-auth/cancel", nil))
+	if st := authStatus(); st["pending"] != false || st["error"] != "" {
+		t.Fatalf("after cancel = %+v", st)
+	}
+	rr := httptest.NewRecorder()
+	s.callbackJoyMaasAuth(rr, httptest.NewRequest(http.MethodGet, "/api/client/joymaas-auth/callback?code=x&state="+url.QueryEscape(state), nil))
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("callback after cancel = %d", rr.Code)
+	}
+
+	// An expired request stops pending and tells the gate why, once.
+	start()
+	s.joyMaasAuth.mu.Lock()
+	s.joyMaasAuth.pendingUntil = time.Now().Add(-time.Second)
+	s.joyMaasAuth.mu.Unlock()
+	if st := authStatus(); st["pending"] != false || st["error"] != "登录请求已超时，请重新登录" {
+		t.Fatalf("expired status = %+v", st)
+	}
+
+	// The identity provider reporting a denial ends the request with a reason.
+	start()
+	state = mustQuery(t, openedURL, "client_state")
+	rr = httptest.NewRecorder()
+	s.callbackJoyMaasAuth(rr, httptest.NewRequest(http.MethodGet, "/api/client/joymaas-auth/callback?error=access_denied&state="+url.QueryEscape(state), nil))
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "登录已取消") {
+		t.Fatalf("denied callback = %d %s", rr.Code, rr.Body.String())
+	}
+	if st := authStatus(); st["pending"] != false || st["error"] != "已在浏览器中取消 JoyMaaS 登录" {
+		t.Fatalf("denied status = %+v", st)
+	}
+}
+
+func TestJoyMaasCallbackPageEscapesUser(t *testing.T) {
+	var b strings.Builder
+	page := joyMaasCallbackPage{OK: true, Title: "登录成功", Body: "ok", User: `<script>x</script>`, Email: "a@b.c"}
+	if err := joyMaasCallbackTemplate.Execute(&b, page); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	if strings.Contains(out, "<script>x") || !strings.Contains(out, "&lt;script&gt;") || !strings.Contains(out, `class="ok"`) {
+		t.Fatalf("unexpected page: %s", out)
+	}
+	if got := (joyMaasCallbackPage{User: "eric"}).Initial(); got != "E" {
+		t.Fatalf("Initial = %q", got)
+	}
+}
+
+func mustQuery(t *testing.T, raw, key string) string {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Query().Get(key)
 }
