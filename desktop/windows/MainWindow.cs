@@ -858,9 +858,12 @@ internal sealed class MainWindow : Form
         finally { if (counted) nativeRequests--; }
     }
 
+    // Smoke runs cannot finish the JoyMaaS browser login; the workbench reads
+    // this flag to reach the native bridge instead of stopping at the gate.
     private const string SmokeDiagnosticsScript = """
         (() => {
           if (window !== window.top || location.protocol !== 'http:' || location.hostname !== 'localhost') return;
+          window.__cageNativeSmoke = true;
           const errors = [];
           Object.defineProperty(window, '__cageSmokeErrors', { value: errors });
           const ownPath = value => {

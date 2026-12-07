@@ -27,6 +27,7 @@ import { Modal } from "./modal";
 import { applyInterfaceLanguage } from "./interface-language.mjs";
 import { HostForm } from "./remote-host-form";
 import { JoyMaasLoginGate } from "./joymaas-login";
+import { shouldShowJoyMaasGate } from "./joymaas-gate.mjs";
 import { SSHConfigImport } from "./ssh-config-import";
 import logo from "./logo.png";
 import "./remote-hosts.css";
@@ -160,7 +161,7 @@ export function ClientRoot({ children }) {
     [refresh],
   );
   if (!languageReady) return null;
-  if (joyMaasAuth && !joyMaasAuth.authenticated) {
+  if (shouldShowJoyMaasGate(joyMaasAuth, window.__cageNativeSmoke === true)) {
     return (
       <div className="client-shell">
         <JoyMaasLoginGate
