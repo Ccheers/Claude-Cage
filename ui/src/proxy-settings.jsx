@@ -67,7 +67,7 @@ import { RelayHopField } from "./relay-hop-field";
 import { ProxyYAMLInput } from "./proxy-yaml-input";
 import { LocalConfigImport } from "./local-config-import";
 import { getClientContext } from "./client-context.mjs";
-import { JoyMaasProxySyncBanner } from "./joymaas-membership.jsx";
+import { JoyMaasProxySyncBanner } from "./joey/joymaas-membership.jsx";
 import { useWindowVisibility } from "./window-visibility";
 import "./proxy.css";
 import { activeInterfaceLanguage, translate, useTranslation } from "./interface-language.mjs";

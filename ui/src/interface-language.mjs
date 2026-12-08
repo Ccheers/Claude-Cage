@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import languages from "../../internal/uilocale/languages.json";
 import { setMessages, translate } from "./message-catalog.mjs";
+import { withJoeyMessages } from "./joey/locales.mjs";
 
 export { languages, translate };
 export const defaultLanguage = "zh-CN";
@@ -27,7 +28,7 @@ export async function prepareInterfaceLanguage(active) {
   if (active === defaultLanguage) return {};
   const load = catalogs[`./locales/${active}.json`];
   if (!load) throw new Error(translate("请选择支持的界面语言。"));
-  return load();
+  return withJoeyMessages(active, await load());
 }
 
 export async function applyInterfaceLanguage(preference, catalog) {

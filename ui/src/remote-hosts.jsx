@@ -18,16 +18,11 @@ import {
 } from "lucide-react";
 import { api, native, nativeAvailable } from "./api";
 import { setClientContext } from "./client-context.mjs";
-import {
-  cloudDeployProgress,
-  cloudPhaseLabel,
-  isCloudDeployPhase,
-} from "./cloud-deploy-progress.mjs";
 import { Modal } from "./modal";
 import { applyInterfaceLanguage } from "./interface-language.mjs";
 import { HostForm } from "./remote-host-form";
-import { JoyMaasLoginGate } from "./joymaas-login";
-import { shouldShowJoyMaasGate } from "./joymaas-gate.mjs";
+import { CloudDeployProgress, cloudPhaseLabel, useCloudDeployProgress } from "./joey/cloud-deploy-progress-bar.jsx";
+import { useJoyMaasRootGate } from "./joey/joymaas-root-gate";
 import { SSHConfigImport } from "./ssh-config-import";
 import logo from "./logo.png";
 import "./remote-hosts.css";
@@ -70,7 +65,6 @@ function localSummary(status) {
 export function ClientRoot({ children }) {
   const tr = useTranslation();
   const [languageReady, setLanguageReady] = useState(false);
-  const [joyMaasAuth, setJoyMaasAuth] = useState(null);
   const [context, setContext] = useState(null);
   const [error, setError] = useState("");
   const currentIdentity = useRef(null);
@@ -133,13 +127,6 @@ export function ClientRoot({ children }) {
       } catch {
         // An older controller or an unavailable catalog uses the base UI.
       }
-      try {
-        const auth = await api("/client/joymaas-auth");
-        if (mounted.current) setJoyMaasAuth(auth);
-      } catch {
-        // Only block when the endpoint is available and reports unauthenticated.
-        if (mounted.current) setJoyMaasAuth({ authenticated: true });
-      }
       if (!mounted.current) return;
       setLanguageReady(true);
       window.dispatchEvent(new Event("cage-session-ready"));
@@ -153,24 +140,9 @@ export function ClientRoot({ children }) {
       window.removeEventListener("cage-window-visibility", shown);
     };
   }, [refresh]);
-  const handleJoyMaasAuthenticated = useCallback(
-    (auth) => {
-      setJoyMaasAuth(auth);
-      void refresh();
-    },
-    [refresh],
-  );
+  const joyMaasGate = useJoyMaasRootGate(languageReady, refresh);
   if (!languageReady) return null;
-  if (shouldShowJoyMaasGate(joyMaasAuth, window.__cageNativeSmoke === true)) {
-    return (
-      <div className="client-shell">
-        <JoyMaasLoginGate
-          initialAuth={joyMaasAuth}
-          onAuthenticated={handleJoyMaasAuthenticated}
-        />
-      </div>
-    );
-  }
+  if (joyMaasGate) return joyMaasGate;
   return (
     <div className="client-shell">
       {error && (
@@ -218,7 +190,6 @@ function Environment({ context, refresh, children }) {
   const [error, setError] = useState("");
   const [obsoleteFailure, setObsoleteFailure] = useState("");
   const [password, setPassword] = useState("");
-  const [deployConnectionID, setDeployConnectionID] = useState("");
   const runningAction = useRef(false);
   const serial = useRef(0);
   const secretForTrust = useRef(null);
@@ -248,23 +219,8 @@ function Environment({ context, refresh, children }) {
     ["host_key_unknown", "host_key_changed"].includes(connection.error_code);
   const needsDeploy = connectionHostID === selected && connection?.error_code === "deployment_required";
   const phase = connection?.phase || "";
-  const activeDeploy = Boolean(
-    connection?.connection_id && connection.connection_id === deployConnectionID,
-  );
-  const connectingLabel = cloudPhaseLabel(phase, tr);
-  const deployProgress =
-    (!connectionHostID || connectionHostID === selected) &&
-    (connection?.state === "connecting" || connection?.state === "failed")
-      ? cloudDeployProgress(phase, {
-          failed: connection?.state === "failed",
-          activeDeploy,
-        })
-      : null;
-  useEffect(() => {
-    if (connection?.connection_id && isCloudDeployPhase(phase) && connection.connection_id !== deployConnectionID) {
-      setDeployConnectionID(connection.connection_id);
-    }
-  }, [connection?.connection_id, phase, deployConnectionID]);
+  const connectingLabel = cloudPhaseLabel(phase, translate);
+  const deployProgress = useCloudDeployProgress(connection, connectionHostID, selected);
   const hostName = remote
     ? context.name || "远程主机"
     : local
@@ -768,40 +724,7 @@ function Environment({ context, refresh, children }) {
                             </button>
                           )
                         )}
-                        {deployProgress && (
-                          <div
-                            className={`cloud-deploy-progress${deployProgress.failed ? " is-failed" : ""}`}
-                            role="status"
-                            aria-live="polite"
-                          >
-                            <div className="cloud-deploy-header">
-                              <span>{connectingLabel}</span>
-                              <strong>{deployProgress.percent}%</strong>
-                            </div>
-                            <div
-                              className="cloud-deploy-meter"
-                              role="progressbar"
-                              aria-valuenow={deployProgress.percent}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              aria-label={tr("云端部署进度")}
-                            >
-                              <span style={{ width: `${deployProgress.percent}%` }} />
-                            </div>
-                            <ol className="cloud-deploy-steps">
-                              {deployProgress.steps.map((step) => (
-                                <li
-                                  key={step.id}
-                                  className={`is-${step.status}`}
-                                  aria-current={step.status === "active" ? "step" : undefined}
-                                >
-                                  <span className="cloud-deploy-dot" aria-hidden="true" />
-                                  <span>{tr(step.label)}</span>
-                                </li>
-                              ))}
-                            </ol>
-                          </div>
-                        )}
+                        <CloudDeployProgress progress={deployProgress} label={connectingLabel} />
                         <div className="remote-button-row">
                           <button
                             disabled={Boolean(busy) || hostConnected || verifying}

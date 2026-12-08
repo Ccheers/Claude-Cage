@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
-import { api, writeClipboard } from "./api";
-import { useTranslation } from "./interface-language.mjs";
+import { api, writeClipboard } from "../api";
+import { useTranslation } from "../interface-language.mjs";
 import "./joymaas-membership.css";
 
 const TYPE_LABELS = {

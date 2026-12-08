@@ -8,7 +8,7 @@ import {
   cloudPhaseLabel,
   isCloudDeployPhase,
 } from "./cloud-deploy-progress.mjs";
-import { formatMessage } from "./message-catalog.mjs";
+import { formatMessage } from "../message-catalog.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -71,9 +71,10 @@ test("cloudDeployProgress marks earlier checkpoints done and active checkpoint f
 });
 
 test("cloudPhaseLabel and all cloud deploy checkpoint strings are localized across all 14 non-zh-CN locales", () => {
-  const languages = JSON.parse(read("../../internal/uilocale/languages.json")).slice(1);
+  const languages = JSON.parse(read("../../../internal/uilocale/languages.json")).slice(1);
   for (const { id } of languages) {
-    const catalog = JSON.parse(read(`./locales/${id}.json`));
+    // Fork strings live in ./locales and are merged over the upstream catalog.
+    const catalog = { ...JSON.parse(read(`../locales/${id}.json`)), ...JSON.parse(read(`./locales/${id}.json`)) };
     const localize = (source, ...values) =>
       formatMessage(Object.hasOwn(catalog, source) ? catalog[source] : source, ...values);
 

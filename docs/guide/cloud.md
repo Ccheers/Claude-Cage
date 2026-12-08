@@ -36,7 +36,7 @@ keywords: 云端 远程部署 VPS SSH 无KVM rootless 服务器 主机 指纹 �
 4. 已部署且就绪时直接进入；能确认归属的用户服务已停止时会尝试启动。安装中断后可用同一版本重试。
 5. 云端工作台打开后，创建或解锁服务器自己的 Cage 账户，再配置服务器的代理和项目。
 
-如果首次部署卡在 GitHub Release 等 HTTPS 工具下载，可以在目标服务器为[构建工具单独配置 HTTP 代理](https://github.com/Lee-xeo/Claude-Cage/blob/main/deploy/cloud/README.md#用-http-代理下载构建工具)。这项设置不改变工作台的代理。
+如果首次部署卡在 GitHub Release 等 HTTPS 工具下载，可以在目标服务器为[构建工具单独配置 HTTP 代理](https://github.com/Ccheers/Claude-Cage/blob/main/deploy/cloud/BUILD-HTTPS-PROXY.md)。这项设置不改变工作台的代理。
 
 本机有任务时，连接卡片提供保留或停止本机环境的选项，停止前先保存内容。不要在未经备份的已有本机数据目录上首次部署云端实例。
 

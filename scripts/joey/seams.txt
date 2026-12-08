@@ -1,0 +1,44 @@
+# Upstream files the Cage-Joey fork is allowed to modify, checked by
+# scripts/joey/check-seams.sh. Each entry should stay a thin hook into a fork
+# file (joey_*.go, ui/src/joey/, deploy/cloud/joey-*.sh). When you add one,
+# say why the change cannot live in a fork file.
+#
+# path                                   reason
+
+# --- Go: one call or field each, logic in joey_hooks.go next to it ---
+cmd/cage/main.go                         # runJoeyCommand: `cage session-sync`
+cmd/cage/update.go                       # joeyUpdateChannelDisabled message
+internal/appupdate/about.go              # channel gate guard
+internal/appupdate/update.go             # channel gate guards in Check and Run
+internal/remotehost/types.go             # HostProfile.BuildHTTPSProxy (JSON field must be on the struct)
+internal/remotehost/store.go             # normalizeJoeyProfile call
+internal/remotehost/deploy.go            # runJoeyInstall call (proxy arg + CAGE_STAGE progress)
+internal/remotehost/deploy_test.go       # SSH fixture: installStderr
+internal/workbench/server.go             # joeyServerState, routes, loops, auth path predicates, desktop onActive
+internal/workbench/desktop_gateway.go    # onActive field + notifyActive call
+
+# --- Shell: lifecycle.sh is embedded into the Go binary as one string ---
+deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAGE checkpoints; also v0.2.5 unit-rename fix (upstream bug)
+deploy/cloud/lifecycle.sh                # CAGE_STAGE checkpoints and build proxy argument (cannot source files remotely)
+scripts/bundle-cloud-kit.mjs             # ship joey-build-guest.sh in the cloud kit
+
+# --- UI: imports plus one hook call / element each, logic in ui/src/joey/ ---
+ui/package.json                          # run ui/src/joey/*.test.mjs
+ui/src/interface-language.mjs            # merge ui/src/joey/locales into the active catalog
+ui/src/interface-language.test.mjs       # upstream catalog test skips ui/src/joey (has its own test)
+ui/src/account.jsx                       # useJoyMaasAccountGate, entry/bind components, act({showRecovery}), membership panel
+ui/src/remote-hosts.jsx                  # useJoyMaasRootGate, cloud deploy progress bar
+ui/src/remote-host-form.jsx              # BuildHTTPSProxyField
+ui/src/proxy-settings.jsx                # JoyMaaS proxy sync banner
+ui/src/about-settings.jsx                # "disabled" update channel status, hide upstream links
+
+# --- Packaging, platform shells and docs ---
+scripts/build-app.sh                     # CAGE_APP_NAME to build Cage-Joey.app
+desktop/windows/MainWindow.cs            # __cageNativeSmoke flag so smoke runs bypass the JoyMaaS gate
+docs/guide/cloud.md                      # link to deploy/cloud/BUILD-HTTPS-PROXY.md
+
+# --- Toolchain and housekeeping ---
+.gitignore                               # .idea/
+tests/fuzz/go.work.sum                   # go work sync after the Go 1.26 / x/text update
+third_party/sshocker/go.mod              # go 1.26.0
+third_party/sshocker/go.sum              # x/text checksum

@@ -354,12 +354,3 @@
 .account-trigger[aria-expanded="false"] > svg { transform: rotate(180deg); }
 
 .account-trust-choice { display: grid; gap: 12px; margin: 16px 0; }
-.account-joymaas {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-}
-.account-joymaas .text-button {
-  align-self: center;
-}

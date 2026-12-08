@@ -9,9 +9,9 @@ import {
   RotateCw,
   ShieldCheck,
 } from "lucide-react";
-import { api, writeClipboard } from "./api";
-import logo from "./logo.png";
-import { useTranslation } from "./interface-language.mjs";
+import { api, writeClipboard } from "../api";
+import logo from "../logo.png";
+import { useTranslation } from "../interface-language.mjs";
 import "./joymaas-login.css";
 
 const POLL_INTERVAL_MS = 1500;

@@ -33,7 +33,7 @@ test("all 14 locale catalogs have identical key sets and cover every translated 
   const { errorText } = await import("./error-message.mjs");
   const sources = new Set([...Object.values(tailnetText), ...Object.values(errorText), ...backendMessageKeys]);
   const files = readdirSync(new URL(".", import.meta.url), { recursive: true })
-    .filter(name => /\.(jsx|js|mjs)$/.test(name) && !/\.test\.mjs$/.test(name));
+    .filter(name => /\.(jsx|js|mjs)$/.test(name) && !/\.test\.mjs$/.test(name) && !/^joey[\\/]/.test(name));
   for (const name of files) {
     // Only double-quoted literals are catalog keys; template literals are not.
     for (const [, literal] of read(`./${name}`).matchAll(/\b(?:tr|translate)\(("(?:[^"\\\n]|\\.)*")/g)) {

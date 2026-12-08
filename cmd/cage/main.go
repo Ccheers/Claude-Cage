@@ -26,7 +26,6 @@ import (
 	"github.com/Lee-xeo/Claude-Cage/internal/hostproxy"
 	"github.com/Lee-xeo/Claude-Cage/internal/limaembed"
 	"github.com/Lee-xeo/Claude-Cage/internal/managedproxy"
-	"github.com/Lee-xeo/Claude-Cage/internal/sessionsync"
 	"github.com/Lee-xeo/Claude-Cage/internal/uilocale"
 	"github.com/Lee-xeo/Claude-Cage/internal/workbench"
 	"io"
@@ -252,10 +251,8 @@ func run() int {
 		}
 		return installTerminalCommand()
 	}
-	if args[0] == "session-sync" {
-		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer cancel()
-		return sessionsync.RunCLI(ctx, filepath.Dir(path), args[1:], os.Stdout, os.Stderr)
+	if code, handled := runJoeyCommand(args, path); handled {
+		return code
 	}
 	if namedAccount || slices.Contains([]string{"claude", "account", "start", "up", "status", "restart", "login"}, args[0]) || args[0] == "stop" && len(args) == 1 {
 		action := args[0]

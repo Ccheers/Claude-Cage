@@ -1,0 +1,10 @@
+/* JoyMaaS sign-in on the Cage account gate (Cage-Joey). Moved out of account.css. */
+.account-joymaas {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.account-joymaas .text-button {
+  align-self: center;
+}

@@ -37,8 +37,7 @@ func runHostUpdate(ctx context.Context, config string, opts hostUpdateOptions, s
 	if err != nil {
 		return err
 	}
-	if release.Phase == "current" && release.Message == appupdate.ChannelDisabledMessage {
-		fmt.Fprintf(stdout, "Cage %s：%s。\n", release.CurrentVersion, release.Message)
+	if joeyUpdateChannelDisabled(stdout, release) {
 		return nil
 	}
 	if release.Phase == "current" {

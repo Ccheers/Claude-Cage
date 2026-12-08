@@ -20,26 +20,7 @@ cage_tag="${CAGE_GUEST_IMAGE_TAG:-cage-guest:development}"
 }
 [[ "$cage_tag" =~ ^[a-z0-9][a-z0-9./:_-]*$ ]] || { echo 'Invalid local image tag.' >&2; exit 1; }
 
-cage_stage_emit() {
-  local fd="${CAGE_PROGRESS_FD:-}"
-  [[ "$fd" =~ ^([3-9]|[1-9][0-9])$ ]] || return 0
-  printf 'CAGE_STAGE:%s\n' "$1" >&"$fd" 2>/dev/null || true
-}
-
-cage_build_https_proxy="${CAGE_BUILD_HTTPS_PROXY:-}"
-cage_build_proxy_file="${XDG_CONFIG_HOME:-$HOME/.config}/cage/build-https-proxy"
-if [[ -z "$cage_build_https_proxy" && -e "$cage_build_proxy_file" ]]; then
-  [[ -f "$cage_build_proxy_file" && -r "$cage_build_proxy_file" ]] || {
-    echo 'Cannot read the build HTTPS proxy file.' >&2; exit 1;
-  }
-  cage_build_https_proxy=$(<"$cage_build_proxy_file")
-fi
-if [[ -n "$cage_build_https_proxy" ]]; then
-  [[ "$cage_build_https_proxy" =~ ^http://[a-zA-Z0-9.-]+:([0-9]{1,5})$ ]] &&
-    (( 10#${BASH_REMATCH[1]} >= 1 && 10#${BASH_REMATCH[1]} <= 65535 )) || {
-    echo 'The build HTTPS proxy must be an http://host:port URL without credentials.' >&2; exit 1;
-  }
-fi
+source deploy/cloud/joey-build-guest.sh # Cage-Joey
 
 cage_evidence=${CAGE_IMAGE_BUILD_DIR:-"$PWD/_output/cloud-images"}
 mkdir -p "$cage_evidence"
@@ -136,15 +117,7 @@ fi
 CLAUDE_CAGE_CONFIG="$cage_stage/profile/config.json" "$cage_binary" container-install-script tools > "$cage_stage/install-tools.sh"
 CLAUDE_CAGE_CONFIG="$cage_stage/profile/config.json" "$cage_binary" container-install-script services > "$cage_stage/install-services.sh"
 cage_stage_emit cloud_build_tools
-(
-  cage_tools_args=(--interactive --user cage --workdir /home/cage)
-  if [[ -n "$cage_build_https_proxy" ]]; then
-    # 只传给本次 exec，不放入随后会 commit 的容器环境。
-    export HTTPS_PROXY="$cage_build_https_proxy" https_proxy="$cage_build_https_proxy"
-    cage_tools_args+=(--env HTTPS_PROXY --env https_proxy)
-  fi
-  engine exec "${cage_tools_args[@]}" "$cage_container_id" bash -l
-) < "$cage_stage/install-tools.sh" > "$cage_stage/tools.log" 2>&1
+cage_joey_install_tools < "$cage_stage/install-tools.sh" > "$cage_stage/tools.log" 2>&1
 engine exec --interactive --user cage --workdir /home/cage "$cage_container_id" zsh -l \
   < "$cage_stage/install-services.sh" > "$cage_stage/services.log" 2>&1
 cage_stage_emit cloud_build_commit

@@ -25,7 +25,7 @@ class BuildProxyTest(unittest.TestCase):
         self.build = deploy / build.name
         source = build.read_text(encoding="utf-8").replace("/sys/fs/cgroup", str(cgroup))
         self.build.write_text(source, encoding="utf-8")
-        for name in ("Dockerfile.guest", "restore-apt-sources.sh"):
+        for name in ("Dockerfile.guest", "restore-apt-sources.sh", "joey-build-guest.sh"):
             shutil.copyfile(build.with_name(name), deploy / name)
         cage = self.root / "internal" / "cage"
         cage.mkdir(parents=True)

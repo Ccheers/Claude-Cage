@@ -61,8 +61,6 @@ jobs:
           node internal/cage/device-observation.test.mjs
           node internal/cage/browser-audit.test.mjs
           node --test internal/cage/browser-cookies.test.mjs ui/scripts/cursor-fallback.test.mjs
-      - name: Cloud guest build proxy
-        run: python3 -I deploy/cloud/cloud-build-proxy.test.py
   browser-popups:
     needs: workflow-checks
     # The Debian guest controller is Linux-only; hosts never run it directly.

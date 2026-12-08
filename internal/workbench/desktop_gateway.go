@@ -131,7 +131,7 @@ type desktopGateway struct {
 	active, pending *desktopTarget
 	closed          bool
 	departing       bool
-	onActive        func(*remotehost.Session)
+	onActive        func(*remotehost.Session) // Cage-Joey, see joey_hooks.go
 }
 
 const desktopWindowOnlyEnv = "CAGE_DESKTOP_WINDOW_ONLY"
@@ -405,11 +405,7 @@ func (d *desktopGateway) commit(ctx context.Context, in switchRequest) error {
 	d.generation, d.active, d.pending = t.id, t, nil
 	d.mu.Unlock()
 	old.close()
-	if d.onActive != nil {
-		if session, err := t.acquire(); err == nil && session != nil {
-			go d.onActive(session)
-		}
-	}
+	d.notifyActive(t)
 	return nil
 }
 

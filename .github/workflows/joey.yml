@@ -1,0 +1,26 @@
+name: Cage-Joey fork checks
+# Checks for code that only exists in the Cage-Joey fork. Kept out of the
+# upstream ci.yml so upstream workflow changes rebase without conflicts.
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cage-joey-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fork-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check-seams.sh diffs against the recorded upstream base
+      - name: Cloud guest build proxy
+        run: python3 -I deploy/cloud/cloud-build-proxy.test.py
+      - name: Fork UI modules and catalogs
+        run: node --test ui/src/joey/*.test.mjs
+      - name: Upstream files keep only thin fork seams
+        run: bash scripts/joey/check-seams.sh

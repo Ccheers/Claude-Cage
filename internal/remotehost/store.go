@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -23,7 +22,6 @@ import (
 var uuidPattern = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 var instancePattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`)
-var buildHTTPSProxyPattern = regexp.MustCompile(`^http://([A-Za-z0-9.-]+):([0-9]{1,5})$`)
 var storeLocks sync.Map
 
 type Store struct {
@@ -77,27 +75,6 @@ func validAgentSocket(goos, value string) bool {
 
 func hasControl(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool { return r < 32 || r == 127 })
-}
-
-func validBuildHTTPSProxy(value string) bool {
-	if value == "" || hasControl(value) {
-		return false
-	}
-	match := buildHTTPSProxyPattern.FindStringSubmatch(value)
-	if match == nil {
-		return false
-	}
-	host, portText := match[1], match[2]
-	if len(host) > 253 || strings.Contains(host, "..") {
-		return false
-	}
-	if ip := net.ParseIP(host); ip == nil || ip.To4() == nil {
-		if !hostnamePattern.MatchString(host) {
-			return false
-		}
-	}
-	port, err := strconv.Atoi(portText)
-	return err == nil && port >= 1 && port <= 65535
 }
 
 func normalizeProfile(p HostProfile) (HostProfile, error) {
@@ -161,11 +138,8 @@ func normalizeProfile(p HostProfile) (HostProfile, error) {
 	if (p.ConfigPath != "" && !absolute(p.ConfigPath)) || hasControl(p.ConfigPath) || len(p.ConfigPath) > 4096 {
 		return p, failure("invalid_profile", "云端配置文件需要使用绝对路径")
 	}
-	p.BuildHTTPSProxy = strings.TrimSpace(p.BuildHTTPSProxy)
-	if p.Platform == "windows" {
-		p.BuildHTTPSProxy = ""
-	} else if p.BuildHTTPSProxy != "" && !validBuildHTTPSProxy(p.BuildHTTPSProxy) {
-		return p, failure("invalid_profile", "首次部署下载代理需填写无凭据的 http://主机:端口 地址")
+	if err := normalizeJoeyProfile(&p); err != nil {
+		return p, err
 	}
 	if p.HostKey != nil {
 		key := *p.HostKey

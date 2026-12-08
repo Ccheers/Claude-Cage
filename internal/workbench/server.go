@@ -85,9 +85,6 @@ type Server struct {
 	shutdown                                         func()
 	claudeAccounts                                   claudeAccountManager
 	tokenUsage                                       tokenUsageService
-	sessionSync                                      sessionSyncService
-	joyMaasAuth                                      joyMaasAuthState
-	joyMaasMembership                                joyMaasMembershipState
 	accountNetworks                                  accountNetworks
 	favoriteStore                                    favoriteStore
 	diagnosticMu                                     sync.Mutex
@@ -184,6 +181,8 @@ type Server struct {
 
 	// projectPluginRestarts runs one project switch's plugin restarts at a time.
 	projectPluginRestarts sync.Mutex
+
+	joeyServerState // Cage-Joey, see joey_hooks.go
 }
 
 func randomToken() string {
@@ -374,10 +373,7 @@ func serve(configPath string, clientOnly bool, fullConfigPath string) (returned 
 	if s.desktopEntry {
 		go s.watchDesktopOwners(serveDone)
 	}
-	if workload {
-		go s.runSessionSyncLoop(serveDone)
-		go s.runJoyMaasMembershipLoop(serveDone)
-	}
+	s.startJoeyLoops(workload, serveDone)
 	go func() {
 		select {
 		case <-signals.Done():
@@ -483,14 +479,7 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("POST /api/claude-account-browsers", s.newAccountBrowser)
 	mux.HandleFunc("GET /api/token-usage", s.usage().get)
 	mux.HandleFunc("POST /api/token-usage", s.usage().mutate)
-	mux.HandleFunc("GET /api/session-sync", s.getSessionSync)
-	mux.HandleFunc("PUT /api/session-sync", s.putSessionSync)
-	mux.HandleFunc("PUT /api/session-sync/auth", s.putSessionSyncAuth)
-	mux.HandleFunc("POST /api/session-sync/run", s.runSessionSyncNow)
-	mux.HandleFunc("GET /api/joymaas/membership", s.getJoyMaasMembership)
-	mux.HandleFunc("POST /api/joymaas/membership/sync", s.syncJoyMaasMembershipNow)
-	mux.HandleFunc("POST /api/joymaas/membership/accounts/{id}/password/reveal", s.revealJoyMaasMembershipPassword)
-	mux.HandleFunc("GET /api/joymaas/membership/accounts/{id}/totp", s.getJoyMaasMembershipTOTP)
+	s.registerJoeyRoutes(mux)
 	mux.HandleFunc("GET /api/vault", s.vaultList)
 	mux.HandleFunc("POST /api/vault", s.vaultMutation)
 	mux.HandleFunc("POST /api/vault/browser", s.vaultBrowser)
@@ -514,10 +503,6 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("GET "+hostPluginIconPath, s.hostPluginIcon)
 	mux.HandleFunc("GET /api/client/about", s.appAbout)
 	mux.HandleFunc("POST /api/client/about", s.appAbout)
-	mux.HandleFunc("GET /api/client/joymaas-auth", s.getJoyMaasAuth)
-	mux.HandleFunc("POST /api/client/joymaas-auth/start", s.startJoyMaasAuth)
-	mux.HandleFunc("POST /api/client/joymaas-auth/cancel", s.cancelJoyMaasAuth)
-	mux.HandleFunc("GET /api/client/joymaas-auth/callback", s.callbackJoyMaasAuth)
 	mux.HandleFunc("GET /api/client/language", s.interfaceLanguage)
 	mux.HandleFunc("POST /api/client/language", s.interfaceLanguage)
 	mux.HandleFunc("GET /api/client/notifications", s.notificationPreferences)
@@ -672,7 +657,7 @@ func (s *Server) handler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/session" && r.URL.Path != "/api/launch" && r.URL.Path != "/api/handoff" && r.URL.Path != "/api/client/joymaas-auth/callback" {
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/session" && r.URL.Path != "/api/launch" && r.URL.Path != "/api/handoff" && !joeyPublicAPI(r.URL.Path) {
 			c, e := r.Cookie(s.cookieName())
 			if e != nil || !equalSecret(c.Value, s.session) {
 				http.Error(w, "请从 Cage 应用重新打开工作台", 401)
@@ -681,8 +666,7 @@ func (s *Server) handler() http.Handler {
 		}
 		// Shell preferences and metadata belong to this computer, even while an
 		// SSH workload is selected. They use local session authentication.
-		if r.URL.Path == "/api/client/about" || r.URL.Path == "/api/client/language" || r.URL.Path == "/api/client/notifications" ||
-			r.URL.Path == "/api/client/joymaas-auth" || r.URL.Path == "/api/client/joymaas-auth/start" || r.URL.Path == "/api/client/joymaas-auth/cancel" || r.URL.Path == "/api/client/joymaas-auth/callback" ||
+		if r.URL.Path == "/api/client/about" || r.URL.Path == "/api/client/language" || r.URL.Path == "/api/client/notifications" || joeyClientShellAPI(r.URL.Path) ||
 			r.URL.Path == "/api/client/approvals/events" || strings.HasPrefix(r.URL.Path, "/api/client/approvals/") {
 			mux.ServeHTTP(w, r)
 			return
@@ -727,7 +711,7 @@ func (s *Server) handler() http.Handler {
 		defer finish()
 		r = r.WithContext(ctx)
 		accountRoute := r.URL.Path == "/api/account" || strings.HasPrefix(r.URL.Path, "/api/account/")
-		bootstrapRoute := r.URL.Path == "/api/session" || r.URL.Path == "/api/launch" || r.URL.Path == "/api/handoff" || r.URL.Path == "/api/remote/manifest" || r.URL.Path == "/api/session-sync/auth"
+		bootstrapRoute := r.URL.Path == "/api/session" || r.URL.Path == "/api/launch" || r.URL.Path == "/api/handoff" || r.URL.Path == "/api/remote/manifest" || joeyBootstrapAPI(r.URL.Path)
 		trustedDesktop := s.hasTrustedView(r)
 		phoneRoom := s.pairedPhoneRoom(r)
 		if strings.HasPrefix(r.URL.Path, "/api/") && !accountRoute && !bootstrapRoute && !strings.HasPrefix(r.URL.Path, "/api/diagnostics") && !(r.Method == "GET" && r.URL.Path == "/api/appearance") {

@@ -33,18 +33,6 @@ import (
 const repository = catalog.Repository
 const releasesURL = catalog.ReleasesURL
 const maxArchive = catalog.MaxArchive
-
-// ChannelDisabledMessage explains why no update check ran.
-const ChannelDisabledMessage = catalog.ChannelDisabledMessage
-
-// channelEnabled gates every public entry point; tests turn it on to exercise
-// the release machinery kept for the Cage-Joey channel.
-var channelEnabled = catalog.ChannelEnabled
-
-func channelDisabledState() State {
-	return State{CurrentVersion: version.Version, Phase: "current", Message: ChannelDisabledMessage}
-}
-
 const metadataTimeout = 2 * time.Minute
 
 var (

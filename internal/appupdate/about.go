@@ -38,8 +38,7 @@ type AboutCheck struct {
 // native updater's stable/prerelease channel.
 func CheckAbout(ctx context.Context, configPath string) AboutCheck {
 	if !channelEnabled {
-		disabled := CheckItem{Status: "disabled"}
-		return AboutCheck{Build: version.CurrentBuild(), Source: disabled, Release: disabled, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
+		return channelDisabledAbout()
 	}
 	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
 	defer cancel()
