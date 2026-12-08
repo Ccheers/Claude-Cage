@@ -1,21 +1,36 @@
 package catalog
 
-// Repository and ReleasesURL in catalog.go are the upstream Claude-Cage
-// release channel. Cage-Joey must not install upstream releases over itself:
-// ChannelEnabled keeps every update entry point (native updaters,
-// `cage update`, About) off until the Cage-Joey channel exists.
-//
-// TODO(cage-joey): publish Cage-Joey builds through our own update channel
-// (for example a JoyMaaS release manifest whose assets live in TOS), then:
-//   - point ReleasesURL (and the About checks in appupdate/about.go) at it;
-//   - extend appupdate.allowedURL / releaseDigest / request for its hosts,
-//     keeping SHA-256 verification of every downloaded archive;
-//   - sign builds with our own identity and update the bundle/publisher
-//     checks in desktop/Updates.swift and desktop/windows/AppUpdater.cs;
-//   - set ChannelEnabled = true.
+// Cage-Joey update channel. Select in catalog.go takes the asset base from
+// releaseAssetBase, and appupdate requests JoeyReleasesURL instead of
+// ReleasesURL. The channel is served by deploy/joey-cage-site, which
+// publishes a GitHub-compatible releases.json (signed, see
+// appupdate/joey_channel.go) and the installers it lists.
 
-// ChannelEnabled reports whether Cage-Joey's own update channel is live.
-const ChannelEnabled = false
+// JoeyOrigin is the Cage-Joey landing page and update server.
+const JoeyOrigin = "https://joey-cage.123u.com"
 
-// ChannelDisabledMessage is shown wherever an update check would have run.
+// JoeyHost is JoeyOrigin's host name.
+const JoeyHost = "joey-cage.123u.com"
+
+// JoeyReleasesURL lists the published Cage-Joey releases.
+const JoeyReleasesURL = JoeyOrigin + "/releases/releases.json"
+
+// ChannelEnabled reports whether the Cage-Joey update channel is live.
+const ChannelEnabled = true
+
+// ChannelDisabledMessage is shown wherever an update check would have run
+// while ChannelEnabled is false.
 const ChannelDisabledMessage = "Cage-Joey 自有更新渠道尚未开通，暂不检查更新"
+
+// UpstreamChannel switches every seam back to upstream's GitHub channel. Only
+// tests set it (appupdate.UseUpstreamChannelForTests), so the upstream test
+// suite keeps covering the release machinery the fork shares.
+var UpstreamChannel = false
+
+// releaseAssetBase is where every asset of the release tag must live.
+func releaseAssetBase(tag string) string {
+	if UpstreamChannel {
+		return "https://github.com/" + Repository + "/releases/download/" + tag + "/"
+	}
+	return JoeyOrigin + "/releases/" + tag + "/"
+}

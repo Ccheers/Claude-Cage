@@ -91,7 +91,7 @@ func Select(releases []Release, current, goos, goarch string) (*Candidate, error
 		if c.Archive.URL == "" {
 			continue
 		}
-		base := "https://github.com/" + Repository + "/releases/download/" + r.Tag + "/"
+		base := releaseAssetBase(r.Tag)
 		if c.Archive.URL != base+name || (c.Checksums.URL != "" && c.Checksums.URL != base+"SHA256SUMS") {
 			continue
 		}

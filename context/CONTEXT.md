@@ -38,6 +38,20 @@ _Avoid_：安装日志、状态字
 控制侧托管的外网放行闸门（基于内置 `mihomo` 与全量联网安全检查）。任一关键安全检查未通过时自动保持关闭（fail-closed）。
 _Avoid_：代理开关、防火墙
 
+### 发布与更新
+
+**Cage-Joey 更新渠道（Update Channel）**：
+`joey-cage.123u.com` 上的落地页与更新服务器，发布签名的 `releases.json` 和 macOS / Windows 安装包；应用验签后自动下载、校验 SHA-256 并安装。见 ADR-0006。
+_Avoid_：上游发行页、GitHub Release
+
+**发布签名密钥（Release Key）**：
+签署 `releases.json` 的 ed25519 私钥，只保存在打包机上；公钥编译进应用，是代替代码签名的信任根。
+_Avoid_：代码签名证书、Developer ID
+
+**Cage-Joey 版本号**：
+`上游版本-joey.N`，例如 `0.2.5-joey.1`；后缀在 `scripts/joey/VERSION_SUFFIX`，每次发布加一。
+_Avoid_：直接修改 VERSION
+
 ### 身份与会话归档
 
 **JoyMaaS 身份门禁（JoyMaaS OAuth Gate）**：

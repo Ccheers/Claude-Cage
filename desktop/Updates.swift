@@ -311,6 +311,7 @@ enum CageUpdateFiles {
         return data
     }
     static func signingInfo(_ url: URL, bundle: Bool, expectedTeam: String? = nil, currentApp: Bool = false) throws -> String {
+        if let joey = try JoeyUpdateChannel.signingInfo(url, bundle: bundle, expectedTeam: expectedTeam) { return joey }
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else {
             throw CageUpdateError(currentApp ? "无法读取当前应用的 Apple 签名" : "无法读取更新应用的 Apple 签名")
@@ -399,7 +400,7 @@ enum CageUpdateFiles {
             guard FileManager.default.fileExists(atPath: nested.path) else { throw CageUpdateError("更新包缺少必要的应用组件") }
             _ = try signingInfo(nested, bundle: false, expectedTeam: team)
         }
-        if gatekeeper { _ = try run("/usr/sbin/spctl", ["--assess", "--type", "execute", "--verbose=2", url.path], validation: validation) }
+        if gatekeeper && !JoeyUpdateChannel.enabled { _ = try run("/usr/sbin/spctl", ["--assess", "--type", "execute", "--verbose=2", url.path], validation: validation) }
         try validation?.checkCancellation()
     }
     static func validateTree(_ app: URL, validation: CageUpdateValidation? = nil) throws {
@@ -431,7 +432,7 @@ enum CageUpdateFiles {
     static func extract(archive: URL, hash: String, version: String, team: String, directory: URL, validation: CageUpdateValidation? = nil) throws -> URL {
         guard try digest(archive, validation: validation) == hash else { throw CageUpdateError("安装包下载后发生变化，请重新下载") }
         return try withMountedImage(archive: archive, directory: directory, validation: validation) { mount in
-            let source = mount.appendingPathComponent("Cage.app", isDirectory: true)
+            let source = mount.appendingPathComponent(JoeyUpdateChannel.imageAppName, isDirectory: true)
             try validateTree(source, validation: validation)
             try verifyApp(source, version: version, team: team, validation: validation)
             let target = directory.appendingPathComponent("Cage.app", isDirectory: true)

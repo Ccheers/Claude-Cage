@@ -1,0 +1,43 @@
+replicaCount: 2
+
+image:
+  repository: harbor.123u.com/aigc/joey-cage-site
+  pullPolicy: Always
+  tag: "latest"
+
+# 可直接提供 base64 编码的 Docker config JSON，或通过 imagePullSecrets 引用已有 Secret。
+imagePullSecret: ""
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+podAnnotations: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: kong
+  annotations: {}
+  hosts:
+    - host: joey-cage.123u.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# 安装包从镜像内静态文件发出，nginx 用 sendfile，内存占用小；
+# 多个客户端同时下载时主要消耗带宽。
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

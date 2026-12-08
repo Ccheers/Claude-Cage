@@ -1,0 +1,43 @@
+# 生产 Helm 覆盖示例。复制为 joey_cage_site.yaml（已 gitignore）后填写真实值；
+# CD 检测到该文件才会加载。
+replicaCount: 2
+
+image:
+  repository: harbor.123u.com/aigc/joey-cage-site
+  pullPolicy: Always
+  # CD 通过 --set-string image.tag 覆盖为本次发布的镜像标签。
+  tag: "latest"
+
+# 二选一：直接给 base64 编码的 Docker config JSON（凭据不要入库），
+# 或引用 joey-system 中已有的拉取 Secret。
+imagePullSecret: ""
+imagePullSecrets: []
+#  - name: <existing-harbor-pull-secret>
+
+ingress:
+  enabled: true
+  className: kong
+  annotations: {}
+  hosts:
+    - host: joey-cage.123u.com
+      paths:
+        - path: /
+          pathType: Prefix
+  # HTTPS 由集群入口 CLB 终止，Ingress 不额外挂载证书。
+  tls: []
+
+tolerations:
+  - effect: NoSchedule
+    key: k8s.huanle.com/nodepool
+    operator: Equal
+    value: default-zonelock
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: k8s.huanle.com/nodepool
+              operator: In
+              values:
+                - default-zonelock

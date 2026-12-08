@@ -22,5 +22,7 @@ jobs:
         run: python3 -I deploy/cloud/cloud-build-proxy.test.py
       - name: Fork UI modules and catalogs
         run: node --test ui/src/joey/*.test.mjs
+      - name: Update site release staging and signing
+        run: node --test deploy/joey-cage-site/scripts/*.test.mjs
       - name: Upstream files keep only thin fork seams
         run: bash scripts/joey/check-seams.sh

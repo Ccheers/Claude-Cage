@@ -4,6 +4,7 @@ import { api, native, nativeAvailable } from "./api";
 import "./about-settings.css";
 import { activeInterfaceLanguage, useTranslation } from "./interface-language.mjs";
 import { localizeBackendMessage } from "./backend-message.mjs";
+import { JOEY_RELEASE_PAGE } from "./joey/update-channel.mjs";
 
 const repository = "https://github.com/Lee-xeo/Claude-Cage";
 const sourceMessages = {
@@ -12,7 +13,7 @@ const sourceMessages = {
   ahead: "当前构建的提交领先于主分支",
   diverged: "当前构建与主分支存在分叉，请核对差异",
   unknown: "此构建缺少提交信息，无法核对是否最新",
-  disabled: "Cage-Joey 自有更新渠道尚未开通",
+  disabled: "Cage-Joey 只发布安装包，不核对上游源码提交",
 };
 const releaseMessages = {
   current: "已是最新发行版（含预发行）",
@@ -24,7 +25,7 @@ const releaseMessages = {
 };
 
 function RepositoryLink({ kind, onError, children }) {
-  const url = `${repository}/${kind === "source" ? "commits/main" : "releases"}`;
+  const url = kind === "releases" ? JOEY_RELEASE_PAGE : `${repository}/commits/main`;
   return <a href={url} target="_blank" rel="noopener noreferrer" onClick={async event => {
     if (!nativeAvailable()) return;
     event.preventDefault();
@@ -47,7 +48,6 @@ function CheckResult({ label, item, source, onError }) {
       {source && item.commit && <p className="about-result-detail">{tr("主分支提交") + " "}<code title={item.commit}>{item.commit.slice(0, 12)}</code></p>}
       {source && item.status === "available" && item.aheadBy > 0 && <p className="footnote">{tr("主分支新增") + " "}{item.aheadBy}{" " + tr("个提交")}</p>}
       {!source && item.version && <p className="about-result-detail">{item.version} · {item.prerelease ? tr("预发行版") : tr("正式版")}</p>}
-      {/* TODO(cage-joey): link to the Cage-Joey channel once it exists; never to upstream. */}
       {item.status !== "disabled" && <RepositoryLink kind={source ? "source" : "releases"} onError={onError}>{source ? tr("查看源码提交") : tr("查看发行说明与下载")}</RepositoryLink>}
     </>}
   </section>;

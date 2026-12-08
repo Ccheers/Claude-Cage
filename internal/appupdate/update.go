@@ -31,7 +31,7 @@ import (
 )
 
 const repository = catalog.Repository
-const releasesURL = catalog.ReleasesURL
+var releasesURL = catalog.JoeyReleasesURL // Cage-Joey, see joey_channel.go
 const maxArchive = catalog.MaxArchive
 const metadataTimeout = 2 * time.Minute
 
@@ -217,6 +217,9 @@ func managedClient(ctx context.Context, configPath string) (*http.Client, error)
 }
 
 func allowedURL(u *url.URL, redirect bool) bool {
+	if allowed, decided := joeyAllowedURL(u); decided {
+		return allowed
+	}
 	if u == nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") {
 		return false
 	}
@@ -320,6 +323,9 @@ func findRelease(ctx context.Context, client *http.Client, current string) (*can
 	}
 	b, err := limitedBody(resp, maxMetadata)
 	if err != nil {
+		return nil, err
+	}
+	if b, err = joeyVerifiedManifest(ctx, client, b); err != nil {
 		return nil, err
 	}
 	var releases []release

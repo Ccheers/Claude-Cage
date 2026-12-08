@@ -1,0 +1,5 @@
+# Staged installers and signed manifest: built on the packaging Mac, shipped in
+# the image, never committed.
+/releases/
+# Production Helm overrides may hold registry credentials.
+/conf/prod/*.yaml

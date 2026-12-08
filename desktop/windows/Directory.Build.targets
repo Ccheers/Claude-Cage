@@ -1,0 +1,7 @@
+<Project>
+  <!-- Cage-Joey: build JoeyUpdates.cs with the unsigned update channel on.
+       Pass -p:CageJoeyUpdates=false to build upstream's signed-only behaviour. -->
+  <PropertyGroup Condition="'$(CageJoeyUpdates)' != 'false'">
+    <DefineConstants>$(DefineConstants);CAGE_JOEY</DefineConstants>
+  </PropertyGroup>
+</Project>

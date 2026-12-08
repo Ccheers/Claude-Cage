@@ -13,7 +13,9 @@ const upstream = (id) => JSON.parse(read(`../locales/${id}.json`));
 // appear as a tr("…") literal.
 const indirectKeys = [
   "Cage-Joey 自有更新渠道尚未开通",
+  "Cage-Joey 只发布安装包，不核对上游源码提交",
   "Cage-Joey 自有更新渠道尚未开通，暂不检查更新",
+  "Cage-Joey 发布清单签名无效，已拒绝此次更新",
   "登录请求已超时，请重新登录",
   "已在浏览器中取消 JoyMaaS 登录",
   "JoyMaaS 登录校验失败，请重试",

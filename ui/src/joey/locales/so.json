@@ -76,5 +76,7 @@
   "获取验证码": "Hel koodhka",
   "获取验证码失败": "Ku guuldareystay helitaanka koodhka TOTP",
   "邮箱验证码": "TOTP iimaylka",
-  "（空）": "(madhan)"
+  "（空）": "(madhan)",
+  "Cage-Joey 只发布安装包，不核对上游源码提交": "Cage-Joey wuxuu daabacaa kaliya xirmooyinka rakibaadda, mana barbar dhigo isbeddellada koodhka asalka ah",
+  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "Saxiixa liiska sii-deynta Cage-Joey ma ansax aha; cusboonaysiintan waa la diiday"
 }

@@ -24,6 +24,7 @@ internal static class Authenticode
     private static (string Key, string Organization) Identity(string path, bool currentApp)
     {
         UpdatePolicy.PlainPath(path);
+        if (JoeyUpdateChannel.Identity(path) is { } joey) return joey;
         var file = new TrustFile { Size = (uint)Marshal.SizeOf<TrustFile>(), Path = path };
         var memory = Marshal.AllocHGlobal(Marshal.SizeOf<TrustFile>());
         try

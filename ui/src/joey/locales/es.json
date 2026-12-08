@@ -76,5 +76,7 @@
   "获取验证码": "Obtener código",
   "获取验证码失败": "No se pudo obtener el código TOTP",
   "邮箱验证码": "TOTP del correo",
-  "（空）": "(vacío)"
+  "（空）": "(vacío)",
+  "Cage-Joey 只发布安装包，不核对上游源码提交": "Cage-Joey solo publica instaladores y no compara con los commits del código fuente original",
+  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "La firma del manifiesto de versiones de Cage-Joey no es válida; se rechazó esta actualización"
 }

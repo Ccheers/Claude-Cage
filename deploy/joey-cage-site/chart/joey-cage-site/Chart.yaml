@@ -1,0 +1,6 @@
+apiVersion: v2
+name: joey-cage-site
+description: Cage-Joey 落地页与应用更新服务器（Nginx 静态站，安装包随镜像发布，仅生产环境）
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

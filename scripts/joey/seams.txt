@@ -8,8 +8,9 @@
 # --- Go: one call or field each, logic in joey_hooks.go next to it ---
 cmd/cage/main.go                         # runJoeyCommand: `cage session-sync`
 cmd/cage/update.go                       # joeyUpdateChannelDisabled message
-internal/appupdate/about.go              # channel gate guard
-internal/appupdate/update.go             # channel gate guards in Check and Run
+internal/appupdate/about.go              # channel gate guard; source status from joeySourceCheck
+internal/appupdate/update.go             # releasesURL var, channel gates, joeyAllowedURL, joeyVerifiedManifest
+internal/appupdate/catalog/catalog.go    # Select takes the asset base from releaseAssetBase
 internal/remotehost/types.go             # HostProfile.BuildHTTPSProxy (JSON field must be on the struct)
 internal/remotehost/store.go             # normalizeJoeyProfile call
 internal/remotehost/deploy.go            # runJoeyInstall call (proxy arg + CAGE_STAGE progress)
@@ -22,6 +23,13 @@ deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAG
 deploy/cloud/lifecycle.sh                # CAGE_STAGE checkpoints and build proxy argument (cannot source files remotely)
 scripts/bundle-cloud-kit.mjs             # ship joey-build-guest.sh in the cloud kit
 
+# --- Native updaters: unsigned Cage-Joey channel, logic in JoeyUpdates.swift / .cs ---
+desktop/Updates.swift                    # signingInfo asks JoeyUpdateChannel first; skip spctl; dmg app name
+desktop/Cage.swift                       # "releases" reference opens the Cage-Joey download page
+desktop/windows/Authenticode.cs          # Identity asks JoeyUpdateChannel first
+scripts/build-client.sh                  # compile desktop/JoeyUpdates.swift
+scripts/test-app-updates.sh              # compile desktop/JoeyUpdates.swift (flag off, upstream tests unchanged)
+
 # --- UI: imports plus one hook call / element each, logic in ui/src/joey/ ---
 ui/package.json                          # run ui/src/joey/*.test.mjs
 ui/src/interface-language.mjs            # merge ui/src/joey/locales into the active catalog
@@ -30,11 +38,11 @@ ui/src/account.jsx                       # useJoyMaasAccountGate, entry/bind com
 ui/src/remote-hosts.jsx                  # useJoyMaasRootGate, cloud deploy progress bar
 ui/src/remote-host-form.jsx              # BuildHTTPSProxyField
 ui/src/proxy-settings.jsx                # JoyMaaS proxy sync banner
-ui/src/about-settings.jsx                # "disabled" update channel status, hide upstream links
+ui/src/about-settings.jsx                # "disabled" status texts, release link to the Cage-Joey page
 
 # --- Packaging, platform shells and docs ---
-scripts/build-app.sh                     # CAGE_APP_NAME to build Cage-Joey.app
-desktop/windows/MainWindow.cs            # __cageNativeSmoke flag so smoke runs bypass the JoyMaaS gate
+scripts/build-app.sh                     # CAGE_APP_NAME; compile JoeyUpdates.swift with -D CAGE_JOEY
+desktop/windows/MainWindow.cs            # __cageNativeSmoke smoke flag; "releases" opens the Cage-Joey page
 docs/guide/cloud.md                      # link to deploy/cloud/BUILD-HTTPS-PROXY.md
 
 # --- Toolchain and housekeeping ---

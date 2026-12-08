@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cage-Joey · 企业版隔离 Claude Code 工作台</title>
+  <meta name="description" content="Cage-Joey 为研发团队提供隔离的 Claude Code 工作环境、内网云端部署，以及 JoyMaaS 统一登录与会话自动归档。支持 macOS 与 Windows，自动更新。" />
+  <meta name="theme-color" content="#fffefd" id="meta-theme-color" />
+  <script>
+    (function () {
+      var key = "joey.cage.theme";
+      var root = document.documentElement;
+      var theme;
+      try { theme = localStorage.getItem(key); } catch (e) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      root.setAttribute("data-theme", theme);
+      root.style.colorScheme = theme;
+      var meta = document.getElementById("meta-theme-color");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#14100d" : "#fffefd");
+    })();
+  </script>
+  <link rel="icon" href="./assets/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <noscript><style>.reveal { opacity: 1 !important; transform: none !important; } .theme-toggle { display: none !important; }</style></noscript>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0014.3 4.9L20 16M20 20v-4h-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+    <symbol id="i-mac" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-win" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><path d="M3 5l8-1v7H3zm10-1.3L21 2.5V11h-8zM3 13h8v7l-8-1zm10 0h8v8.5l-8-1.2z"/></g></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 019.8 3.5a8.5 8.5 0 1010.7 10.7z"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="Cage-Joey 首页">
+        <img src="./assets/logo.png" alt="" width="32" height="32" />
+        <span>Cage-Joey</span>
+      </a>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#features">功能</a>
+        <a href="#download">下载</a>
+        <a href="#updates">自动更新</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="切换夜间模式">
+        <svg class="icon icon-moon"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun"><use href="#i-sun"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-inner">
+        <p class="eyebrow reveal">企业内部版 · 基于开源 Claude Cage</p>
+        <h1 class="reveal">把 Claude Code 关进<br />一个<em>可控</em>的工作台</h1>
+        <p class="lede reveal">Cage-Joey 为研发团队准备了隔离的 Claude Code 执行环境：本机虚拟机或内网云端服务器一键部署，JoyMaaS 统一登录，会话自动归档，公司凭据不进沙箱。</p>
+        <div class="hero-actions reveal">
+          <a class="button primary" href="#download" data-primary-download>
+            <svg class="icon"><use href="#i-arrow-down"/></svg>
+            <span>下载 Cage-Joey</span>
+          </a>
+          <span class="version-pill" data-latest-version>正在读取最新版本…</span>
+        </div>
+        <ul class="hero-points reveal" aria-label="支持的平台">
+          <li><svg class="icon"><use href="#i-mac"/></svg>macOS 14+ · Apple 芯片</li>
+          <li><svg class="icon"><use href="#i-win"/></svg>Windows 10 / 11 · x64</li>
+          <li><svg class="icon"><use href="#i-refresh"/></svg>应用内自动更新</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">功能</p>
+          <h2>隔离优先，团队开箱即用</h2>
+        </header>
+        <div class="feature-grid">
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+            <h3>隔离的客机</h3>
+            <p>Claude Code 运行在本机 Lima 虚拟机或云端 Rootless Docker 容器里。工作台出口在任一安全检查未通过时保持关闭。</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon"><use href="#i-cloud"/></svg></span>
+            <h3>内网云端部署</h3>
+            <p>填好 SSH 主机即可一键部署到 Linux 服务器，部署进度按检查点实时显示；首次构建可单独配置下载代理。</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon"><use href="#i-user"/></svg></span>
+            <h3>JoyMaaS 统一登录</h3>
+            <p>打开应用即通过 JoyMaaS 完成企业认证，Cage 账户免密码解锁；分配的会员账号与托管代理自动同步。</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon"><use href="#i-archive"/></svg></span>
+            <h3>会话静默归档</h3>
+            <p>控制侧每 5 分钟增量归档 Claude Code 会话到对象存储，终端用户无需配置，凭据只停留在控制侧。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="download">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">下载</p>
+          <h2>选择你的平台</h2>
+          <p class="section-lede">首次安装后，Cage-Joey 会在应用内自动检查并安装后续版本。</p>
+        </header>
+        <div class="download-grid">
+          <article class="download-card reveal" data-platform="mac">
+            <div class="download-head">
+              <span class="platform-icon"><svg class="icon"><use href="#i-mac"/></svg></span>
+              <div>
+                <h3>macOS</h3>
+                <p class="muted">Apple 芯片 · macOS 14 及以上</p>
+              </div>
+            </div>
+            <dl class="release-meta">
+              <div><dt>版本</dt><dd data-field="version">—</dd></div>
+              <div><dt>大小</dt><dd data-field="size">—</dd></div>
+              <div><dt>发布</dt><dd data-field="date">—</dd></div>
+            </dl>
+            <a class="button primary block" data-field="link" aria-disabled="true">
+              <svg class="icon"><use href="#i-arrow-down"/></svg><span>下载 .dmg</span>
+            </a>
+            <p class="digest mono" data-field="digest" title="SHA-256"></p>
+            <ol class="steps">
+              <li>打开 dmg，把 Cage-Joey 拖进「应用程序」。</li>
+              <li>首次打开若提示无法验证开发者：在「系统设置 → 隐私与安全性」中点「仍要打开」。</li>
+              <li>之后的更新在应用内完成，无需再次确认。</li>
+            </ol>
+          </article>
+          <article class="download-card reveal" data-platform="windows">
+            <div class="download-head">
+              <span class="platform-icon"><svg class="icon"><use href="#i-win"/></svg></span>
+              <div>
+                <h3>Windows</h3>
+                <p class="muted">x64 · Windows 10 / 11</p>
+              </div>
+            </div>
+            <dl class="release-meta">
+              <div><dt>版本</dt><dd data-field="version">—</dd></div>
+              <div><dt>大小</dt><dd data-field="size">—</dd></div>
+              <div><dt>发布</dt><dd data-field="date">—</dd></div>
+            </dl>
+            <a class="button primary block" data-field="link" aria-disabled="true">
+              <svg class="icon"><use href="#i-arrow-down"/></svg><span>下载安装程序</span>
+            </a>
+            <p class="digest mono" data-field="digest" title="SHA-256"></p>
+            <ol class="steps">
+              <li>运行安装程序，按提示安装。</li>
+              <li>若 SmartScreen 拦截：点「更多信息 → 仍要运行」。</li>
+              <li>覆盖安装会保留配置、项目和虚拟机磁盘。</li>
+            </ol>
+          </article>
+        </div>
+        <p class="release-error" role="status" data-release-error hidden></p>
+      </div>
+    </section>
+
+    <section class="section" id="updates">
+      <div class="container split">
+        <header class="section-head reveal">
+          <p class="eyebrow">自动更新</p>
+          <h2>装一次，之后交给应用</h2>
+          <p class="section-lede">Cage-Joey 定期向本站查询新版本，发现后在应用里提示。点一下即开始下载与校验，等你保存工作、停止环境后安装并重启。</p>
+        </header>
+        <ul class="check-list reveal">
+          <li><svg class="icon"><use href="#i-lock"/></svg><div><strong>签名的发布清单</strong><span>版本清单带 ed25519 签名，公钥内置在应用里；清单被篡改时更新会被拒绝。</span></div></li>
+          <li><svg class="icon"><use href="#i-shield"/></svg><div><strong>逐字节校验安装包</strong><span>下载完成后核对清单中的 SHA-256，再检查应用身份、版本和架构，不符就保留原应用。</span></div></li>
+          <li><svg class="icon"><use href="#i-refresh"/></svg><div><strong>断点续传与自动回滚</strong><span>网络中断可从已下载位置继续；新版本启动失败时恢复原应用。</span></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="faq">
+      <div class="container narrow">
+        <header class="section-head reveal">
+          <p class="eyebrow">常见问题</p>
+          <h2>安装与更新</h2>
+        </header>
+        <div class="faq">
+          <details class="reveal">
+            <summary>已经装了旧版 Cage-Joey，为什么没有收到更新？<svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>自动更新从 0.2.5-joey.1 起提供。更早的开发包没有更新渠道，请在本页下载一次新版覆盖安装，之后就会自动更新。</p>
+          </details>
+          <details class="reveal">
+            <summary>更新会丢数据吗？<svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>不会。更新只替换应用本身；配置、凭据、项目和虚拟机磁盘保存在用户目录，原样保留。</p>
+          </details>
+          <details class="reveal">
+            <summary>macOS 更新后需要重新授权钥匙串吗？<svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>Cage-Joey 没有 Apple 开发者签名。更新后首次读取钥匙串里保存的登录凭据时，系统可能询问一次是否允许访问，选「始终允许」即可。</p>
+          </details>
+          <details class="reveal">
+            <summary>和开源版 Cage 能同时安装吗？<svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>可以。macOS 上应用名为 Cage-Joey.app，与 Cage.app 并存；但两者的远程主机配置文件格式不完全兼容，建议分别使用。</p>
+          </details>
+          <details class="reveal">
+            <summary>如何回退到上一个版本？<svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>应用只会升级到更高版本。需要回退时请联系维护者；服务端回滚到旧版本后，本页会提供旧版安装包下载。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Cage-Joey · 内部使用</span>
+      <span class="muted">基于 MIT 许可的开源项目 Claude Cage</span>
+    </div>
+  </footer>
+
+  <script src="./main.js" defer></script>
+</body>
+</html>

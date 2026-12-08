@@ -19,6 +19,10 @@
 | 前端 | `ui/src/joey/`（组件、hook、样式、测试） | 一行 import + 一个 hook 调用或一个元素 |
 | 界面词条 | `ui/src/joey/locales/<lang>.json`，只放分叉新增的 key | `interface-language.mjs` 在运行时合并；上游词条测试跳过 `ui/src/joey/` |
 | 云端构建脚本 | `deploy/cloud/joey-build-guest.sh`（由 `build-guest.sh` source） | `source` 一行 + `cage_stage_emit` 检查点 |
+| 原生更新器 | `desktop/JoeyUpdates.swift`（`-D CAGE_JOEY`）、`desktop/windows/JoeyUpdates.cs` + `Directory.Build.targets` | 签名校验函数开头一行，编译清单加文件 |
+| 更新服务器与落地页 | `deploy/joey-cage-site/` | 无 |
+| 版本号 | `scripts/joey/VERSION_SUFFIX`、`scripts/joey/with-joey-version.mjs` | 无（打包时临时改写，结束后还原） |
+| 打包技能 | `.agents/skills/cage-joey-packaging/` | 无 |
 | 文档 | `deploy/cloud/BUILD-HTTPS-PROXY.md`、`context/` | `docs/guide/cloud.md` 一处链接 |
 | CI | `.github/workflows/joey.yml` | 无 |
 
@@ -38,6 +42,12 @@ rebase 后再跑一遍：
 
 - `cd ui && npm test && npm run lint`：`ui/src/joey/locales.test.mjs` 会提示上游已经翻译、需要从分叉词条里删掉的重复 key。
 - `python3 -I deploy/cloud/cloud-build-proxy.test.py`
+- macOS：`bash scripts/test-app-updates.sh`（上游更新测试）与 `bash scripts/joey/test-joey-updates.sh`（Cage-Joey 更新渠道）
+- `node --test deploy/joey-cage-site/scripts/*.test.mjs`
 - Go：`CGO_ENABLED=1 go test -tags "$TAGS" ./internal/remotehost ./internal/appupdate/... ./internal/sessionsync ./internal/workbench ./cmd/cage ./cmd/cage-session-sync`（`TAGS` 见 `Makefile`）
+
+## 发布新版本
+
+见 [deploy/joey-cage-site/README.md](../deploy/joey-cage-site/README.md)：`VERSION_SUFFIX` 加一并提交 → 打包技能 `release` → `make -C deploy/joey-cage-site docker-allx deploy`。跟进上游新版本后，后缀从 `joey.1` 重新开始。
 
 `build-guest.sh` 里 v0.2.5 单元改名的修复（`audio-output`、`services` 等）是上游缺陷的补丁；上游修好后 rebase 时直接采用上游版本即可。

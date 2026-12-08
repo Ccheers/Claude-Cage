@@ -52,7 +52,7 @@ func checkAbout(ctx context.Context, client *http.Client, b version.Build) About
 	result := AboutCheck{Build: b}
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); result.Source = checkSource(ctx, client, b.Commit) }()
+	go func() { defer wg.Done(); result.Source = joeySourceCheck(ctx, client, b.Commit) }()
 	go func() { defer wg.Done(); result.Release = checkPublishedRelease(ctx, client, b.Version) }()
 	wg.Wait()
 	result.CheckedAt = time.Now().UTC().Format(time.RFC3339)
