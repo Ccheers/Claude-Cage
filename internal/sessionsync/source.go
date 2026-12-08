@@ -26,9 +26,15 @@ var guestScanScript string
 
 const (
 	maxFileBytes     = 64 << 20
+	maxGeminiDBBytes = 256 << 20
 	maxBatchReadOut  = 96 << 20
 	maxManifestBytes = 16 << 20
 	peekBytes        = 64 << 10
+)
+
+const (
+	SourceTypeClaude = "claude"
+	SourceTypeGemini = "gemini"
 )
 
 var tzShanghai = time.FixedZone("CST", 8*3600)
@@ -37,10 +43,15 @@ type FileEntry struct {
 	ProjectDir  string `json:"project_dir"`
 	RelPath     string `json:"rel_path"`
 	SourcePath  string `json:"source_path"`
+	SourceType  string `json:"source_type,omitempty"`
 	Size        int64  `json:"size"`
 	ModTimeUnix int64  `json:"mtime"`
 	BirthUnix   int64  `json:"btime,omitempty"`
 	CreatedDate string `json:"created_date,omitempty"`
+}
+
+func (e FileEntry) isGemini() bool {
+	return e.SourceType == SourceTypeGemini
 }
 
 type Source interface {
@@ -263,6 +274,186 @@ func (s *LocalSource) Read(_ context.Context, entry FileEntry) ([]byte, error) {
 		return nil, fmt.Errorf("invalid session file %s", entry.RelPath)
 	}
 	return os.ReadFile(entry.SourcePath)
+}
+
+// LocalGeminiSource scans a local Gemini Antigravity conversations directory
+// (e.g. ~/.gemini/antigravity/conversations) containing flat <uuid>.db SQLite files.
+type LocalGeminiSource struct {
+	conversationsDir string
+}
+
+func NewLocalGeminiSource(conversationsDir string) *LocalGeminiSource {
+	return &LocalGeminiSource{conversationsDir: conversationsDir}
+}
+
+func (s *LocalGeminiSource) List(_ context.Context) ([]FileEntry, error) {
+	info, err := os.Lstat(s.conversationsDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("invalid gemini conversations directory %s", s.conversationsDir)
+	}
+	dirEntries, err := os.ReadDir(s.conversationsDir)
+	if err != nil {
+		return nil, err
+	}
+	var entries []FileEntry
+	for _, de := range dirEntries {
+		if de.IsDir() || de.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		name := de.Name()
+		if !strings.HasSuffix(name, ".db") || strings.HasSuffix(name, ".tmp") || strings.Contains(name, ".orphaned-") {
+			continue
+		}
+		stem := strings.TrimSuffix(name, ".db")
+		if stem == "" || stem == "." || stem == ".." || strings.ContainsAny(stem, `/\`) {
+			continue
+		}
+		fullPath := filepath.Join(s.conversationsDir, name)
+		fi, err := os.Lstat(fullPath)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() <= 0 {
+			continue
+		}
+		size := fi.Size()
+		mtime := fi.ModTime().Unix()
+		walPath := fullPath + "-wal"
+		if wfi, werr := os.Lstat(walPath); werr == nil && wfi.Mode().IsRegular() && wfi.Size() > 0 {
+			size += wfi.Size()
+			if wm := wfi.ModTime().Unix(); wm > mtime {
+				mtime = wm
+			}
+		}
+		if size > maxGeminiDBBytes {
+			continue
+		}
+		entries = append(entries, FileEntry{
+			ProjectDir:  SourceTypeGemini,
+			RelPath:     stem + ".json",
+			SourcePath:  fullPath,
+			SourceType:  SourceTypeGemini,
+			Size:        size,
+			ModTimeUnix: mtime,
+		})
+	}
+	return entries, nil
+}
+
+func (s *LocalGeminiSource) Read(ctx context.Context, entry FileEntry) ([]byte, error) {
+	rootAbs, err := filepath.Abs(s.conversationsDir)
+	if err != nil {
+		return nil, err
+	}
+	targetAbs, err := filepath.Abs(entry.SourcePath)
+	if err != nil {
+		return nil, err
+	}
+	if filepath.Dir(targetAbs) != rootAbs || !strings.HasSuffix(targetAbs, ".db") {
+		return nil, fmt.Errorf("invalid gemini session path %s", entry.RelPath)
+	}
+	fi, err := os.Lstat(targetAbs)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > maxGeminiDBBytes {
+		return nil, fmt.Errorf("invalid gemini session file %s", entry.RelPath)
+	}
+	cmd := exec.CommandContext(ctx, "python3", "-I", "-", "parse-gemini", targetAbs)
+	cmd.Stdin = strings.NewReader(guestScanScript)
+	out, err := runBounded(cmd, maxFileBytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse gemini session %s: %w", entry.RelPath, err)
+	}
+	return out, nil
+}
+
+// MultiSource combines multiple session sources (e.g. local Claude + local Gemini).
+type MultiSource struct {
+	sources []Source
+}
+
+func NewMultiSource(sources ...Source) *MultiSource {
+	var active []Source
+	for _, src := range sources {
+		if src != nil {
+			active = append(active, src)
+		}
+	}
+	return &MultiSource{sources: active}
+}
+
+func (m *MultiSource) List(ctx context.Context) ([]FileEntry, error) {
+	var all []FileEntry
+	for _, src := range m.sources {
+		items, err := src.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, items...)
+	}
+	return all, nil
+}
+
+func (m *MultiSource) Read(ctx context.Context, entry FileEntry) ([]byte, error) {
+	for _, src := range m.sources {
+		switch src.(type) {
+		case *LocalGeminiSource:
+			if entry.isGemini() {
+				return src.Read(ctx, entry)
+			}
+		default:
+			if !entry.isGemini() {
+				return src.Read(ctx, entry)
+			}
+		}
+	}
+	return nil, fmt.Errorf("no source available for %s", entry.RelPath)
+}
+
+func resolveUploadBucket(entry FileEntry, raw []byte) (createdDate string, uploadRelPath string) {
+	if !entry.isGemini() {
+		return createdDateFromBytes(entry, raw), entry.RelPath
+	}
+	t := geminiCreatedTime(entry, raw).In(tzShanghai)
+	createdDate = entry.CreatedDate
+	if createdDate == "" {
+		createdDate = t.Format("2006-01-02")
+	}
+	hour := t.Format("15")
+	return createdDate, hour + "/" + entry.RelPath
+}
+
+func geminiCreatedTime(entry FileEntry, raw []byte) time.Time {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err == nil && tok == json.Delim('[') {
+		for dec.More() {
+			var item struct {
+				ConversationCreatedAt string `json:"conversation_created_at"`
+				CreatedAt             string `json:"created_at"`
+				Timestamp             string `json:"timestamp"`
+			}
+			if err := dec.Decode(&item); err != nil {
+				break
+			}
+			for _, tsStr := range []string{item.ConversationCreatedAt, item.CreatedAt, item.Timestamp} {
+				if tsStr == "" {
+					continue
+				}
+				if parsed, err := time.Parse(time.RFC3339Nano, tsStr); err == nil {
+					return parsed
+				}
+			}
+		}
+	}
+	ts := entry.BirthUnix
+	if ts <= 0 {
+		ts = entry.ModTimeUnix
+	}
+	return time.Unix(ts, 0)
 }
 
 func createdDateFromBytes(entry FileEntry, raw []byte) string {

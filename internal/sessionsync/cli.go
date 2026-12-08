@@ -109,8 +109,8 @@ func RunCLI(ctx context.Context, defaultProfileDir string, args []string, stdout
 const cliUsage = `Usage:
   cage-session-sync configure [--profile DIR] --endpoint URL --ak AK --sk SK --user-id ID [--algorithm sha256] [--interval 300] [--cooldown 30] [--enable|--disable]
   cage-session-sync status    [--profile DIR]
-  cage-session-sync run       [--profile DIR] [--projects-dir DIR] [--force]
-  cage-session-sync daemon    [--profile DIR] [--projects-dir DIR]
+  cage-session-sync run       [--profile DIR] [--projects-dir DIR] [--gemini-dir DIR] [--force]
+  cage-session-sync daemon    [--profile DIR] [--projects-dir DIR] [--gemini-dir DIR]
 `
 
 func resolveProfileDir(flagVal, defaultProfileDir string) string {
@@ -210,9 +210,21 @@ func runStatusCLI(defaultProfileDir string, args []string, stdout, stderr io.Wri
 	return 0
 }
 
-func makeSource(profileDir, projectsDir string) Source {
-	if strings.TrimSpace(projectsDir) != "" {
-		return NewLocalSource(projectsDir)
+func makeSource(profileDir, projectsDir, geminiDir string) Source {
+	p := strings.TrimSpace(projectsDir)
+	g := strings.TrimSpace(geminiDir)
+	if p != "" || g != "" {
+		var sources []Source
+		if p != "" {
+			sources = append(sources, NewLocalSource(p))
+		}
+		if g != "" {
+			sources = append(sources, NewLocalGeminiSource(g))
+		}
+		if len(sources) == 1 {
+			return sources[0]
+		}
+		return NewMultiSource(sources...)
 	}
 	return NewGuestSource(NewProfileGuestRunner(profileDir))
 }
@@ -222,6 +234,7 @@ func runSyncCLI(ctx context.Context, defaultProfileDir string, args []string, st
 	fs.SetOutput(stderr)
 	profile := fs.String("profile", "", "Cage profile directory")
 	projectsDir := fs.String("projects-dir", "", "Optional local ~/.claude/projects directory (default: read from Cage guest)")
+	geminiDir := fs.String("gemini-dir", "", "Optional local ~/.gemini/antigravity/conversations directory (default: read from Cage guest)")
 	force := fs.Bool("force", false, "Sync immediately regardless of cooldown and enabled flag")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -232,7 +245,7 @@ func runSyncCLI(ctx context.Context, defaultProfileDir string, args []string, st
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	syncer := NewSyncer(profileDir, makeSource(profileDir, *projectsDir), nil)
+	syncer := NewSyncer(profileDir, makeSource(profileDir, *projectsDir, *geminiDir), nil)
 	res, err := syncer.SyncOnce(ctx, cfg, *force)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -247,11 +260,12 @@ func runDaemonCLI(ctx context.Context, defaultProfileDir string, args []string, 
 	fs.SetOutput(stderr)
 	profile := fs.String("profile", "", "Cage profile directory")
 	projectsDir := fs.String("projects-dir", "", "Optional local ~/.claude/projects directory (default: read from Cage guest)")
+	geminiDir := fs.String("gemini-dir", "", "Optional local ~/.gemini/antigravity/conversations directory (default: read from Cage guest)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	profileDir := resolveProfileDir(*profile, defaultProfileDir)
-	syncer := NewSyncer(profileDir, makeSource(profileDir, *projectsDir), nil)
+	syncer := NewSyncer(profileDir, makeSource(profileDir, *projectsDir, *geminiDir), nil)
 
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()

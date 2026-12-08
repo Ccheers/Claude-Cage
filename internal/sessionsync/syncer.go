@@ -170,16 +170,19 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 			key := entry.ProjectDir + "/" + entry.RelPath
 			prev, exists := state.Files[key]
 			raw := payloads[i]
-			createdDate := createdDateFromBytes(entry, raw)
+			createdDate, uploadRelPath := resolveUploadBucket(entry, raw)
 			if exists && prev.CreatedDate != "" {
-				// Keep the original date bucket for modified files so updates overwrite
-				// the same TOS object instead of duplicating across date folders.
+				// Keep the original date (and hour for Gemini) bucket for modified files
+				// so updates overwrite the same TOS object instead of duplicating across folders.
 				createdDate = prev.CreatedDate
+				if prev.RelPath != "" {
+					uploadRelPath = prev.RelPath
+				}
 			}
 			entry.CreatedDate = createdDate
 			sum := sha256.Sum256(raw)
 			hash := hex.EncodeToString(sum[:])
-			if exists && prev.SHA256 == hash && prev.CreatedDate == entry.CreatedDate {
+			if exists && prev.SHA256 == hash && prev.CreatedDate == entry.CreatedDate && (prev.RelPath == "" || prev.RelPath == uploadRelPath) {
 				prev.Size = entry.Size
 				prev.ModTimeUnix = entry.ModTimeUnix
 				state.Files[key] = prev
@@ -195,8 +198,8 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 				spec: PresignFile{
 					ProjectDir:      entry.ProjectDir,
 					CreatedDate:     entry.CreatedDate,
-					RelPath:         entry.RelPath,
-					ContentType:     contentTypeFor(entry.RelPath),
+					RelPath:         uploadRelPath,
+					ContentType:     contentTypeFor(uploadRelPath),
 					ContentEncoding: "gzip",
 				},
 			})
@@ -215,11 +218,16 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 					_ = SaveState(s.profileDir, state)
 					return res, err
 				}
+				recordRelPath := ""
+				if item.spec.RelPath != item.entry.RelPath {
+					recordRelPath = item.spec.RelPath
+				}
 				state.Files[item.stateKey] = FileRecord{
 					Size:        item.entry.Size,
 					ModTimeUnix: item.entry.ModTimeUnix,
 					SHA256:      item.hash,
 					CreatedDate: item.entry.CreatedDate,
+					RelPath:     recordRelPath,
 					TOSKey:      tosKey,
 					UploadedAt:  s.now().UTC(),
 				}
@@ -256,11 +264,16 @@ func (s *Syncer) SyncOnce(ctx context.Context, cfg Config, force bool) (Result, 
 					_ = SaveState(s.profileDir, state)
 					return res, err
 				}
+				recordRelPath := ""
+				if item.spec.RelPath != item.entry.RelPath {
+					recordRelPath = item.spec.RelPath
+				}
 				state.Files[item.stateKey] = FileRecord{
 					Size:        item.entry.Size,
 					ModTimeUnix: item.entry.ModTimeUnix,
 					SHA256:      item.hash,
 					CreatedDate: item.entry.CreatedDate,
+					RelPath:     recordRelPath,
 					TOSKey:      signed[i].Key,
 					UploadedAt:  s.now().UTC(),
 				}

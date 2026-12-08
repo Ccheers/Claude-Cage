@@ -12,6 +12,7 @@ type FileRecord struct {
 	ModTimeUnix int64     `json:"mtime"`
 	SHA256      string    `json:"sha256"`
 	CreatedDate string    `json:"created_date"`
+	RelPath     string    `json:"rel_path,omitempty"`
 	TOSKey      string    `json:"tos_key"`
 	UploadedAt  time.Time `json:"uploaded_at"`
 }
