@@ -87,6 +87,7 @@ type Server struct {
 	tokenUsage                                       tokenUsageService
 	sessionSync                                      sessionSyncService
 	joyMaasAuth                                      joyMaasAuthState
+	joyMaasMembership                                joyMaasMembershipState
 	accountNetworks                                  accountNetworks
 	favoriteStore                                    favoriteStore
 	diagnosticMu                                     sync.Mutex
@@ -375,6 +376,7 @@ func serve(configPath string, clientOnly bool, fullConfigPath string) (returned 
 	}
 	if workload {
 		go s.runSessionSyncLoop(serveDone)
+		go s.runJoyMaasMembershipLoop(serveDone)
 	}
 	go func() {
 		select {
@@ -485,6 +487,10 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("PUT /api/session-sync", s.putSessionSync)
 	mux.HandleFunc("PUT /api/session-sync/auth", s.putSessionSyncAuth)
 	mux.HandleFunc("POST /api/session-sync/run", s.runSessionSyncNow)
+	mux.HandleFunc("GET /api/joymaas/membership", s.getJoyMaasMembership)
+	mux.HandleFunc("POST /api/joymaas/membership/sync", s.syncJoyMaasMembershipNow)
+	mux.HandleFunc("POST /api/joymaas/membership/accounts/{id}/password/reveal", s.revealJoyMaasMembershipPassword)
+	mux.HandleFunc("GET /api/joymaas/membership/accounts/{id}/totp", s.getJoyMaasMembershipTOTP)
 	mux.HandleFunc("GET /api/vault", s.vaultList)
 	mux.HandleFunc("POST /api/vault", s.vaultMutation)
 	mux.HandleFunc("POST /api/vault/browser", s.vaultBrowser)

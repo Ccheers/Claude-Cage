@@ -1,0 +1,253 @@
+.joymaas-proxy-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  background: var(--surface-subtle, rgba(128, 128, 128, 0.06));
+}
+
+.joymaas-proxy-banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--accent, #3b82f6);
+  flex-shrink: 0;
+}
+
+.joymaas-proxy-banner-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.joymaas-proxy-banner-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.joymaas-proxy-banner-copy span {
+  font-size: 12px;
+  color: var(--muted, #888);
+}
+
+.joymaas-inline-error {
+  color: var(--danger, #e5484d);
+  font-size: 12px;
+}
+
+.joymaas-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.joymaas-sync-btn .spin {
+  animation: joymaas-spin 1s linear infinite;
+}
+
+@keyframes joymaas-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.joymaas-membership-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.joymaas-membership-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.joymaas-membership-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.joymaas-membership-header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted, #888);
+}
+
+.joymaas-membership-empty {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--border, rgba(128, 128, 128, 0.25));
+  font-size: 12px;
+  color: var(--muted, #888);
+  text-align: center;
+}
+
+.joymaas-membership-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.joymaas-membership-card {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  background: var(--surface-subtle, rgba(128, 128, 128, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.joymaas-membership-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.joymaas-membership-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.joymaas-type-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.joymaas-type-claude {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+
+.joymaas-type-openai {
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+}
+
+.joymaas-type-gemini {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+.joymaas-expiry {
+  font-size: 11px;
+  color: var(--muted, #888);
+  white-space: nowrap;
+}
+
+.joymaas-plan-note {
+  font-size: 12px;
+  color: var(--muted, #888);
+}
+
+.joymaas-membership-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.joymaas-membership-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.joymaas-row-label {
+  color: var(--muted, #888);
+  flex-shrink: 0;
+}
+
+.joymaas-row-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.joymaas-row-value code {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.joymaas-secret-value {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.joymaas-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.joymaas-totp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.joymaas-totp-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.joymaas-totp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  background: var(--surface, rgba(128, 128, 128, 0.08));
+  font-size: 12px;
+}
+
+.joymaas-totp-label {
+  color: var(--muted, #888);
+  font-size: 11px;
+}
+
+.joymaas-totp-code {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.joymaas-totp-ttl {
+  font-size: 11px;
+  color: var(--muted, #888);
+}
+
+.joymaas-totp-ttl.expiring {
+  color: var(--danger, #e5484d);
+}

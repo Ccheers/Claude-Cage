@@ -265,6 +265,7 @@ func (s *Server) callbackJoyMaasAuth(w http.ResponseWriter, r *http.Request) {
 			go s.pushJoyMaasAuthToSession(session, saved)
 		}
 	}
+	s.triggerJoyMaasMembershipSyncAsync()
 
 	renderHTML(http.StatusOK, joyMaasCallbackPage{
 		Title: "登录成功",

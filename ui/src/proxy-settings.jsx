@@ -67,6 +67,7 @@ import { RelayHopField } from "./relay-hop-field";
 import { ProxyYAMLInput } from "./proxy-yaml-input";
 import { LocalConfigImport } from "./local-config-import";
 import { getClientContext } from "./client-context.mjs";
+import { JoyMaasProxySyncBanner } from "./joymaas-membership.jsx";
 import { useWindowVisibility } from "./window-visibility";
 import "./proxy.css";
 import { activeInterfaceLanguage, translate, useTranslation } from "./interface-language.mjs";
@@ -1156,6 +1157,7 @@ export function ProxySettings({ status, onApplied, onConfirm, onDirty, onSetupSt
         </div>
       )}
       {setupStepsStrip}
+      {!initializing && <JoyMaasProxySyncBanner busy={busy} onSynced={async () => { await reload(); onApplied?.(); }} />}
       {!initializing && getClientContext().mode === "local" && <LocalConfigImport busy={busy} onImport={id => mutate("import-local", { id })} />}
       {!initializing && helpSection}
       {(!initializing || needsMigration) && (

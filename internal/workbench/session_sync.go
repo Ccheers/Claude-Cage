@@ -72,6 +72,7 @@ func (s *Server) putSessionSync(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	s.triggerJoyMaasMembershipSyncAsync()
 	jsonReply(w, map[string]any{
 		"config": saved.Public(),
 		"status": s.sessions().Status(),
@@ -111,6 +112,7 @@ func (s *Server) putSessionSyncAuth(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	s.triggerJoyMaasMembershipSyncAsync()
 	jsonReply(w, map[string]any{
 		"config": saved.Public(),
 		"status": s.sessions().Status(),
