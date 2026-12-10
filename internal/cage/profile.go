@@ -50,6 +50,7 @@ func (c Config) Fingerprint() string {
 	b, _ := json.Marshal(c)
 	h := sha256.New()
 	h.Write(b)
+	c.writeJoeyNetworkFingerprint(h)
 	if c.DNS != (DNSOptions{}) {
 		extra, _ := json.Marshal(dnsOptionsFile{FallbackURLs: c.DNS.FallbackURLs(), BootstrapURLs: c.DNS.BootstrapURLs(), PublicFallback: c.DNS.PublicFallback})
 		h.Write([]byte{'\n'})

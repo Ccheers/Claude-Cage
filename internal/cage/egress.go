@@ -39,6 +39,7 @@ type Egress struct {
 	public           netguard.Policy
 	connect          proxy.ContextDialer
 	splitClientHello bool
+	joeyNetworkEgress
 }
 
 // The SOCKS handshake runs on our socket so TCP half-close remains available
@@ -97,6 +98,7 @@ func NewEgress(c Config) (*Egress, error) {
 		connect:          &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second},
 		splitClientHello: c.TLSClientHelloSplit,
 	}
+	e.configureJoeyNetwork(c)
 	e.client = &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: nil, DialContext: e.DialContext, ForceAttemptHTTP2: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("DNS redirect refused") }}
 	return e, nil
 }
@@ -145,7 +147,7 @@ func proxyConnectionError(ctx context.Context, action string, err error) error {
 
 // DialContext is used for all guest TCP connections and DoH. DNS names are
 // passed to the proxy without resolving them on the host.
-func (e *Egress) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+func (e *Egress) dialProxyContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	if network != "tcp" && network != "tcp4" && network != "tcp6" {
 		return nil, errors.New("cage permits TCP only")
 	}

@@ -45,6 +45,7 @@ import { DiagnosticSettings } from "./diagnostics.jsx";
 import { AccountSettings } from "./account";
 import { AboutSettings } from "./about-settings";
 import { useTranslation } from "./interface-language.mjs";
+import { PrivateNetworkSettings, privateNetworkEnvironmentChanged } from "./joey/private-network-settings.jsx";
 
 function ExitIPDetails({ location, checked, tr }) {
   const { network, ip_classification: classification } = location;
@@ -161,7 +162,7 @@ export function SettingsPanel({
       : Array.isArray(draft[k]) || Array.isArray(current[k])
         ? JSON.stringify(draft[k] ?? []) !== JSON.stringify(current[k] ?? [])
         : draft[k] !== current[k],
-  );
+  ) || privateNetworkEnvironmentChanged(draft, current);
   const busy =
     Boolean(status.job?.running) || Boolean(status.storage_recovery?.required) || probing || submitting || Boolean(jobId);
   // Project folders of the other guest systems are always read directly.
@@ -436,6 +437,7 @@ export function SettingsPanel({
                     showProbe={false}
                   />
                 </section>
+                <PrivateNetworkSettings draft={draft} update={update} busy={busy} />
                 <details className="settings-disclosure-card">
                   <summary>
                     <SlidersHorizontal size={15} />

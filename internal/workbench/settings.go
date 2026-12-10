@@ -58,6 +58,7 @@ type Preferences struct {
 	// after the five default location providers all fail. Off by default; its
 	// answer counts at country level only.
 	LocationIPInfoFallback bool `json:"location_ipinfo_fallback,omitempty"`
+	joeyNetworkPreferences
 }
 
 func (p Preferences) locationOptions() exitpolicy.LookupOptions {
@@ -234,6 +235,7 @@ func proposedSettings(input Settings, old cage.Config, profile string) (cage.Con
 		input.ExitPolicy = old.ExitPolicy
 	}
 	c := cage.Config{ProxyURL: old.ProxyURL, ProxyRevision: old.ProxyRevision, DNSURL: input.DNSURL, DNS: cage.NewDNSOptions(input.DNSFallbackURLs, input.DNSBootstrapURLs, input.DNSPublicFallback), TLSClientHelloSplit: input.TLSClientHelloSplit, Timezone: input.Timezone, Locale: input.Locale, BrowserLanguage: input.BrowserLanguage, ExitPolicy: input.ExitPolicy.Normalized()}
+	applyJoeyNetworkPreferences(&c, input.Preferences)
 	if err := c.Validate(); err != nil {
 		return c, input.Preferences, err
 	}

@@ -34,6 +34,7 @@ type Config struct {
 	// TLSClientHelloSplit is loaded from workbench.json beside this file so
 	// older versions with DisallowUnknownFields on config.json stay compatible.
 	TLSClientHelloSplit bool `json:"-"`
+	joeyNetworkConfig
 }
 
 func DefaultConfig() Config {
@@ -64,6 +65,7 @@ func Load(path string) (Config, error) {
 		return c, err
 	}
 	c.TLSClientHelloSplit = loadTLSClientHelloSplit(filepath.Dir(path))
+	c.loadJoeyNetworkConfig(filepath.Dir(path))
 	c.GuestProfile, err = guestprofile.Load(filepath.Dir(path))
 	return c, err
 }

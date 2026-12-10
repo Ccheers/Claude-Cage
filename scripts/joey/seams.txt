@@ -17,6 +17,11 @@ internal/remotehost/deploy.go            # runJoeyInstall call (proxy arg + CAGE
 internal/remotehost/deploy_test.go       # SSH fixture: installStderr
 internal/workbench/server.go             # joeyServerState, routes, loops, auth path predicates, desktop onActive
 internal/workbench/desktop_gateway.go    # onActive field + notifyActive call
+internal/cage/config.go                  # joeyNetworkConfig embed and load hook for private-network preference
+internal/cage/profile.go                 # include the private-network switch in the running configuration fingerprint
+internal/cage/egress.go                  # network embed, configure hook and proxy dial method seam for opt-in private TCP direct access
+internal/workbench/settings.go           # joeyNetworkPreferences embed and candidate configuration hook
+ui/src/settings.jsx                     # fork private-network switch and environment-change hook
 
 # --- Shell: lifecycle.sh is embedded into the Go binary as one string ---
 deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAGE checkpoints; also v0.2.5 unit-rename fix (upstream bug)
