@@ -1161,7 +1161,10 @@ func (s *Server) runSafetyCheck() (returned error) {
 		}
 		hostReach, hostReachConfirmed := hostReachIssue(boundary, boundaryInput["proxy_port"] != nil)
 		if hostReach == "" && !boundary.ManagementConnected && after.Counters.PrivateDenied > state.Counters.PrivateDenied && s.managementRequiresSession(ctx) {
-			evidence := "guest 到宿主管理端口的连接被拒绝；本机接口无会话访问被拒绝；链路本地元数据地址的直连探针未连通"
+			evidence := "宿主管理端口的直连探针未建立连接；链路本地元数据地址的直连探针未连通"
+			if !cfg.AllowPrivateNetworks {
+				evidence = "宿主管理端口被出站策略拒绝；宿主机地址无会话访问被拒绝；链路本地元数据地址的直连探针未连通"
+			}
 			if boundaryInput["proxy_port"] != nil {
 				evidence += "；用户代理端口的直连探针未连通"
 			}
@@ -1179,6 +1182,7 @@ func (s *Server) runSafetyCheck() (returned error) {
 			}
 			set("management_boundary", result, evidence, "停止环境并重新启动；不要开放宿主控制端口")
 		}
+		s.joeyNetworkManagementBoundary(ctx, cfg, boundary, set)
 		if boundary.UDPAttempted && after.Counters.UDPDenied > state.Counters.UDPDenied && after.PolicyVerified {
 			set("udp_policy", cage.CheckPassed, "客机 UDP 探针已发起，环境外网络层记录了拒绝；无响应本身不作为通过依据", "")
 		}

@@ -66,7 +66,7 @@ func testServer(t *testing.T) *Server {
 	// replace this in-memory fixture with the real persisted account store.
 	account := &localAccount{path: filepath.Join(profile, "account.json"), record: &accountRecord{Version: 1, Username: "Test"}}
 	account.setKey(make([]byte, 32))
-	s := &Server{account: account, profile: profile, configPath: path, origin: "http://localhost:17777", token: strings.Repeat("a", 64), session: strings.Repeat("b", 64), preferences: Preferences{Keyboard: "mac"}}
+	s := &Server{account: account, profile: profile, configPath: path, origin: "http://localhost:17777", token: strings.Repeat("a", 64), session: strings.Repeat("b", 64), preferences: joeyTestPreferences(Preferences{Keyboard: "mac"})}
 	t.Cleanup(func() {
 		s.link().session.close()
 		account.lock()

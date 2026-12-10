@@ -252,7 +252,7 @@ func serve(configPath string, clientOnly bool, fullConfigPath string) (returned 
 		return err
 	}
 	defer listener.Close()
-	s := &Server{profile: profile, configPath: configPath, exe: exe, clientOnly: clientOnly, origin: fmt.Sprintf("http://localhost:%d", port), token: randomToken(), session: randomToken(), preferences: Preferences{Keyboard: defaultKeyboard(), AutoTimezone: true, AutoLanguage: true, ProjectFileCache: true}}
+	s := &Server{profile: profile, configPath: configPath, exe: exe, clientOnly: clientOnly, origin: fmt.Sprintf("http://localhost:%d", port), token: randomToken(), session: randomToken(), preferences: Preferences{Keyboard: defaultKeyboard(), AutoTimezone: true, AutoLanguage: true, ProjectFileCache: true, joeyNetworkPreferences: defaultJoeyNetworkPreferences()}}
 	s.desktopEntry = fullConfigPath != ""
 	s.appUpdateConfigPath = configPath
 	if fullConfigPath != "" {
@@ -1096,6 +1096,7 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 	// The saved configuration does not carry this switch; the preferences
 	// saved with it do. Without it a restored switch is written back while
 	// the environment keeps running with the other setting.
+	applyJoeyNetworkRestoreDefault(&v.Preferences, b)
 	v.Config.TLSClientHelloSplit = v.Preferences.TLSClientHelloSplit
 	applyJoeyNetworkPreferences(&v.Config, v.Preferences)
 	s.launchRequest(w, r, "restore", func() error {

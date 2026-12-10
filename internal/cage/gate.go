@@ -154,7 +154,7 @@ func (g *EgressGate) Status() GateStatus {
 		!g.raw.Allows("udp", netip.MustParseAddrPort("1.1.1.1:3478")) &&
 		!g.raw.Allows("icmp", netip.MustParseAddrPort("1.1.1.1:1")) &&
 		!g.raw.Allows("tcp", netip.MustParseAddrPort("[2606:4700:4700::1111]:443")) &&
-		!g.raw.Allows("tcp", netip.MustParseAddrPort("127.0.0.1:17777"))
+		g.joeyNetworkLoopbackPolicyVerified()
 	s.Connections = len(g.connections)
 	if s.Report != nil {
 		r := *s.Report

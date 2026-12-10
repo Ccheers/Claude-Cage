@@ -20,8 +20,13 @@ internal/workbench/desktop_gateway.go    # onActive field + notifyActive call
 internal/cage/config.go                  # joeyNetworkConfig embed and load hook for private-network preference
 internal/cage/profile.go                 # include the private-network switch in the running configuration fingerprint
 internal/cage/egress.go                  # network embed, configure hook and proxy dial method seam for opt-in private TCP direct access
+internal/cage/gate.go                    # joeyNetworkLoopbackPolicyVerified checks the explicit loopback opt-in
 internal/workbench/settings.go           # joeyNetworkPreferences embed and candidate configuration hook
+internal/workbench/safety.go             # joeyNetworkManagementBoundary hook for explicitly enabled host-loopback access
+internal/workbench/server_test.go        # initialize workbench fixture with fork network defaults
 ui/src/settings.jsx                     # fork private-network switch and environment-change hook
+README.md                                # one-line link to the fork-owned Cage-Joey network guide
+docs/guide/network.md                   # one-line link to the fork-owned Cage-Joey network guide
 
 # --- Shell: lifecycle.sh is embedded into the Go binary as one string ---
 deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAGE checkpoints; also v0.2.5 unit-rename fix (upstream bug)

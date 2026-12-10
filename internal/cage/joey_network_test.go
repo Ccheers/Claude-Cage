@@ -24,7 +24,7 @@ func TestJoeyPrivateNetworksRequireOptIn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, address := range []string{"10.0.0.1:443", "10.255.255.254:22", "172.16.0.1:80", "172.31.255.254:5432", "192.168.0.1:80", "192.168.255.254:8080"} {
+		for _, address := range []string{"127.0.0.1:80", "127.255.255.254:17777", "10.0.0.1:443", "10.255.255.254:22", "172.16.0.1:80", "172.31.255.254:5432", "192.168.0.1:80", "192.168.255.254:8080"} {
 			dst := netip.MustParseAddrPort(address)
 			if egress.Allows("tcp", dst) != enabled {
 				t.Errorf("enabled=%v address=%s", enabled, address)
@@ -33,7 +33,7 @@ func TestJoeyPrivateNetworksRequireOptIn(t *testing.T) {
 				t.Errorf("UDP allowed for %s", address)
 			}
 		}
-		for _, address := range []string{"127.0.0.1:80", "169.254.169.254:80", "100.64.0.1:443", "[::1]:80", "[fd00::1]:443", "198.18.0.1:80"} {
+		for _, address := range []string{"169.254.169.254:80", "100.64.0.1:443", "[::1]:80", "[fd00::1]:443", "198.18.0.1:80"} {
 			if egress.Allows("tcp", netip.MustParseAddrPort(address)) {
 				t.Errorf("enabled=%v unexpected destination=%s", enabled, address)
 			}
@@ -86,6 +86,9 @@ func TestJoeyPrivateNetworksUseGateAndDirectNetwork(t *testing.T) {
 	if _, err := gate.DialContext(ctx, "tcp", address); err == nil || calls.Load() != 0 || directCalls.Load() != 0 {
 		t.Fatal("closed gate forwarded private traffic")
 	}
+	if _, err := gate.DialContext(ctx, "tcp", "127.0.0.1:80"); err == nil {
+		t.Fatal("closed gate forwarded loopback traffic")
+	}
 	fixtureGrant(t, gate)
 	if !gate.Status().PolicyVerified {
 		t.Fatal("private-network option invalidated the gate policy")
@@ -114,22 +117,7 @@ func TestJoeyPrivateNetworksUseGateAndDirectNetwork(t *testing.T) {
 }
 
 func TestJoeyPrivateNetworkDirectConnection(t *testing.T) {
-	addresses, err := net.InterfaceAddrs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var address netip.Addr
-	for _, candidate := range addresses {
-		prefix, err := netip.ParsePrefix(candidate.String())
-		if err == nil && prefix.Addr().Is4() && prefix.Addr().IsPrivate() {
-			address = prefix.Addr()
-			break
-		}
-	}
-	if !address.IsValid() {
-		t.Skip("当前测试主机没有私网 IPv4 接口")
-	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(address.String(), "0"))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +171,7 @@ func TestJoeyPrivateNetworkPreferenceAndFingerprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded, err := Load(path)
-	if err != nil || loaded.AllowPrivateNetworks {
+	if err != nil || !loaded.AllowPrivateNetworks {
 		t.Fatalf("default preference=%v error=%v", loaded.AllowPrivateNetworks, err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "workbench.json"), []byte(`{"allow_private_networks":true}`), 0600); err != nil {
@@ -193,8 +181,8 @@ func TestJoeyPrivateNetworkPreferenceAndFingerprint(t *testing.T) {
 	if err != nil || !enabled.AllowPrivateNetworks {
 		t.Fatalf("enabled preference=%v error=%v", enabled.AllowPrivateNetworks, err)
 	}
-	if enabled.Fingerprint() == loaded.Fingerprint() {
-		t.Fatal("policy change reused the old fingerprint")
+	if enabled.Fingerprint() != loaded.Fingerprint() {
+		t.Fatal("unchanged default policy changed the fingerprint")
 	}
 	data, err = json.Marshal(enabled)
 	if err != nil || strings.Contains(string(data), "allow_private_networks") {
@@ -208,7 +196,7 @@ func TestJoeyPrivateNetworkPreferenceAndFingerprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	disabled, err := Load(path)
-	if err != nil || disabled.AllowPrivateNetworks || disabled.Fingerprint() != loaded.Fingerprint() {
+	if err != nil || disabled.AllowPrivateNetworks || disabled.Fingerprint() == loaded.Fingerprint() {
 		t.Fatal("disabling did not restore the original policy")
 	}
 }

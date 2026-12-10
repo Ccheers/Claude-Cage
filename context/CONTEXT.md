@@ -17,7 +17,7 @@ _Avoid_：Cage-Proxy、魔改版 Cage
 _Avoid_：宿主机代理、服务端后端
 
 **客机（Guest）**：
-受网络隔离的 Claude Code 执行沙箱——本地模式下为 Lima 虚拟机，SSH 云端模式下为 Rootless Docker 容器。客机内不存放公司凭据，也不直连企业内网。
+受网络隔离的 Claude Code 执行沙箱——本地模式下为 Lima 虚拟机，SSH 云端模式下为 Rootless Docker 容器。客机内不存放公司凭据；127/8、10/8、172.16/12、192.168/16 的 TCP 宿主机直连由 Cage 设置控制，默认开启，宿主机上的服务应自行验证访问者身份。
 _Avoid_：容器、虚拟机（当同时指代本地与云端模式时）
 
 **桌面网关（Desktop Gateway）**：

@@ -10,7 +10,7 @@ export function PrivateNetworkSettings({ draft, update, busy }) {
       <label className="settings-row settings-switch-row">
         <span className="settings-row-copy">
           <strong>{tr("允许直连内网")}</strong>
-          <small>{tr("默认关闭。开启后，10/8、172.16/12、192.168/16 的 TCP 连接通过宿主机网络直连，连通性取决于宿主机网络。")}</small>
+          <small>{tr("默认开启。127/8、10/8、172.16/12、192.168/16 的 TCP 连接通过宿主机网络直连，包括宿主机回环服务。关闭后阻断这些地址。")}</small>
         </span>
         <input
           type="checkbox"
