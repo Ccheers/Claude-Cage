@@ -712,7 +712,8 @@ func writeHostToolsConfigMode(ctx context.Context, guest Guest, token, action st
 		return err
 	}
 	// Repeated every minute for profiles created meanwhile.
-	_, stderr, err := guest.QuickInput(ctx, "exec python3 - computer "+action, []byte(hostToolsConfigInputMode(entry, hostMode)), 64<<10)
+	input := joeyHostToolsConfigInput(hostToolsConfigInputMode(entry, hostMode), token, action)
+	_, stderr, err := guest.QuickInput(ctx, "exec python3 - computer "+action, input, 64<<10)
 	if err != nil && strings.TrimSpace(stderr) != "" {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr))
 	}

@@ -17,6 +17,7 @@ internal/remotehost/deploy.go            # runJoeyInstall + maybeJoeyUpgradeClou
 internal/remotehost/deploy_test.go       # SSH fixture: installStderr
 internal/workbench/server.go             # joeyServerState, routes, loops, auth path predicates, desktop onActive
 internal/workbench/desktop_gateway.go    # onActive field + notifyActive call
+internal/workbench/host_tools.go         # synchronize Antigravity's global MCP config with host-tool lifecycle
 internal/cage/config.go                  # joeyNetworkConfig embed and load hook for private-network preference
 internal/cage/profile.go                 # include the private-network switch in the running configuration fingerprint
 internal/cage/egress.go                  # network embed, configure hook and proxy dial method seam for opt-in private TCP direct access
