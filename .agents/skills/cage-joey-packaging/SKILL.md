@@ -57,6 +57,19 @@ QEMU 必须在 Windows 上编译，macOS 只做交叉构建与打包。开始前
 - stage 的 `resources/runtime/qemu/cage-build.json` 里的 `source` 等于 `packaging/windows/dependencies.json` 的 `qemuSource` 去前缀后的 SHA。QEMU 源码或 `patches/qemu` 变了就**不能**复用旧运行时，应停下去 Windows 机器 / CI 重建。
 - `dotnet --version` 等于 `global.json` 的 SDK；`pwsh`、`makensis`、`7z`、`go`、`node`、`npm` 都在 PATH。
 
+### 没有 stage 时：从已发布的 Windows 安装包恢复
+
+打包机上可能只有一份旧的 `_output`，甚至完全没有 stage。只要站点上已经有一个用**同一份 QEMU 源码**构建的 Windows 安装包，就可以从它恢复，不需要在 Mac 上编译 QEMU：
+
+```bash
+bash .agents/skills/cage-joey-packaging/scripts/restore-windows-stage.sh \
+  --repo /Users/eric/GoProject/claude-cage-build-proxy
+```
+
+脚本会从 `https://joey-cage.123u.com/releases/releases.json` 选择最新发布（可用 `--release v0.2.5-joey.6` 指定），并用 `internal/appupdate/joey_channel.go` 里的公钥校验清单签名。随后它校验安装包 SHA-256、内嵌 `dependencies.json`、QEMU `source` 和 `cage-build.json` 中每个运行时文件的哈希，再恢复 `resources/runtime/qemu`、`openssh`、`conpty`、WebView2、mihomo、许可证和 `version.txt`。已有 stage 只有加 `--force` 才会替换，旧目录会改名为 `Cage.previous-<时间>` 保留。
+
+`--archive FILE` 可复用已经下载的安装包，但仍会从发布清单取得并校验摘要。发布清单里的 Windows 包与当前 `dependencies.json` 或 QEMU source 不一致时，脚本会失败；这时只能在 Windows CI / Windows 机器上重建，不能在 Mac 上改哈希绕过。
+
 然后脚本按顺序执行：
 
 1. `npm --prefix ui run build`，把前端产物写进 `internal/workbench/web`。
@@ -84,7 +97,7 @@ QEMU 必须在 Windows 上编译，macOS 只做交叉构建与打包。开始前
 
 ## 常见失败
 
-- 缺 QEMU stage / stage 版本过期 / QEMU source 不匹配：停下，说明需要先跑 Windows CI 或 Windows 构建。
+- 缺 QEMU stage / stage 版本过期 / QEMU source 不匹配：先运行 `restore-windows-stage.sh`，从签名发布清单恢复同源码运行时；没有兼容的已发布 Windows 包时，停下并说明需要先跑 Windows CI 或 Windows 构建。
 - `.NET SDK` 版本不符：安装 `global.json` 锁定的版本后重试，不要改 `global.json`。
 - `makensis` 缺失：`scripts/install-nsis.ps1` 安装后把 `nsis-<version>` 加进 PATH。
 - Go / Node / uv / 7-Zip 缺失或工具链下载失败：按仓库 `docs/windows.md` 的对应段落处理，保留原始报错。
