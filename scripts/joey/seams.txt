@@ -31,6 +31,7 @@ docs/guide/network.md                   # one-line link to the fork-owned Cage-J
 # --- Shell: lifecycle.sh is embedded into the Go binary as one string ---
 deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAGE checkpoints; also v0.2.5 unit-rename fix (upstream bug)
 deploy/cloud/lifecycle.sh                # CAGE_STAGE checkpoints, build proxy arg, linger, and cloud upgrade actions (cannot source files remotely)
+internal/cage/guest-services.sh          # refresh APT lists before apt-get install when container images have empty /var/lib/apt/lists (upstream bug)
 scripts/bundle-cloud-kit.mjs             # ship joey-build-guest.sh in the cloud kit
 
 # --- Native updaters: unsigned Cage-Joey channel, logic in JoeyUpdates.swift / .cs ---
