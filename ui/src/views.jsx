@@ -550,6 +550,7 @@ function OpenedTerminalView({ session, visible, focused = true, onStatus, onCont
           const result = await sendImage(value, "terminal", session.id, { valid: pasteAllowed });
           text = shellFilePaths([result.path]);
         }
+        if (!text) throw new Error(translate("剪贴板中没有可粘贴的图片或文本"));
         if (!pasteAllowed()) throw new Error("终端已切换，请回到原终端重新粘贴");
         // Honor xterm's bracketed-paste mode without enqueuing behind this job.
         emittingPaste = true;
