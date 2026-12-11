@@ -6,7 +6,9 @@ IMAGE    ?= $(REGISTRY)/joey-cage-site
 PLATFORM ?= linux/amd64
 # Default tag: the staged release version plus a timestamp, so every push is unique.
 RELEASE_VERSION = $(shell node -e 'try{process.stdout.write(require("./releases/releases.json")[0].tag_name.slice(1))}catch{}')
-TAG ?= $(if $(RELEASE_VERSION),$(RELEASE_VERSION)-$(shell date +%Y%m%d%H%M%S),latest)
+ifeq ($(origin TAG),undefined)
+TAG := $(if $(RELEASE_VERSION),$(RELEASE_VERSION)-$(shell date +%Y%m%d%H%M%S),latest)
+endif
 LATEST_TAG := $(if $(filter latest,$(TAG)),,-t $(IMAGE):latest)
 
 # make release VERSION=0.2.5-joey.1 MAC=/path/Cage.dmg WINDOWS=/path/setup.exe [NOTES=notes.md]
