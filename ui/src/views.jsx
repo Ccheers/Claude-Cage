@@ -1,4 +1,4 @@
-import { isMac, terminalModifier, shortcutKey } from "./platform.mjs";
+import { isMac, isWindows, terminalModifier, shortcutKey } from "./platform.mjs";
 import { terminalZoomAction } from "./workbench-shortcuts.mjs";
 import React, {
   useEffect,
@@ -31,6 +31,7 @@ import { PausedSession } from "./paused-session";
 import "@xterm/xterm/css/xterm.css";
 import { useTranslation, translate } from "./interface-language.mjs";
 import { useJoeyTerminalLink } from "./joey/terminal-link.jsx";
+import { isWindowsTerminalPaste } from "./joey/terminal-paste.mjs";
 
 const terminalAccountRequest = (path, options) => api("/cli" + path, options.body);
 
@@ -633,6 +634,11 @@ function OpenedTerminalView({ session, visible, focused = true, onStatus, onCont
         return false;
       }
       if (event.type !== "keydown") return true;
+      if (isWindowsTerminalPaste(event, isWindows, nativeAvailable())) {
+        event.preventDefault();
+        receive(readClipboardContent());
+        return false;
+      }
       const key = shortcutKey(event);
       const claudeImagePaste = ((session.terminalKind || session.kind) === "claude" || session.cli_session_id) &&
         event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "v";
