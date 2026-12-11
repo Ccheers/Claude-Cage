@@ -1,0 +1,14 @@
+{{- if .Values.kongPlugin.ipRestriction.enabled }}
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: {{ include "joey-cage-site.fullname" . }}-ip-restriction
+  labels:
+    {{- include "joey-cage-site.labels" . | nindent 4 }}
+config:
+  allow:
+    {{- range .Values.kongPlugin.ipRestriction.allowedIPs }}
+    - {{ . | quote }}
+    {{- end }}
+plugin: ip-restriction
+{{- end }}

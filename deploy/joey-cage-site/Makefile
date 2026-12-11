@@ -37,7 +37,7 @@ lint:
 	bash -n ci/build_joey_cage_site.sh
 	bash -n cd/deploy_joey_cage_site.sh
 	helm lint ./chart/joey-cage-site
-	helm template joey-cage-site ./chart/joey-cage-site --namespace joey-system > /dev/null
+	helm template joey-cage-site ./chart/joey-cage-site --namespace joey-cage > /dev/null
 
 help:
 	@echo "joey-cage-site（Cage-Joey 落地页 + 更新服务器，仅生产环境 joey-cage.123u.com）:"
@@ -45,6 +45,6 @@ help:
 	@echo "  make image TAG=xxx          构建本地镜像"
 	@echo "  make push TAG=xxx           只推送指定 tag"
 	@echo "  make docker-allx TAG=xxx    推送指定 tag，同时更新 latest"
-	@echo "  make deploy TAG=xxx         Helm 部署到 joey-system"
+	@echo "  make deploy TAG=xxx         Helm 部署到 joey-cage"
 	@echo "  make test / make lint       暂存脚本测试 / 脚本与 Helm 模板检查"
 	@echo "  IMAGE=$(IMAGE)  PLATFORM=$(PLATFORM)"

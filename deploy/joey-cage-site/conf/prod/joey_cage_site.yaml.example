@@ -9,7 +9,7 @@ image:
   tag: "latest"
 
 # 二选一：直接给 base64 编码的 Docker config JSON（凭据不要入库），
-# 或引用 joey-system 中已有的拉取 Secret。
+# 或引用 joey-cage 中已有的拉取 Secret。
 imagePullSecret: ""
 imagePullSecrets: []
 #  - name: <existing-harbor-pull-secret>
@@ -25,6 +25,15 @@ ingress:
           pathType: Prefix
   # HTTPS 由集群入口 CLB 终止，Ingress 不额外挂载证书。
   tls: []
+
+kongPlugin:
+  ipRestriction:
+    enabled: true
+    allowedIPs:
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+      - "100.64.0.0/10"
 
 tolerations:
   - effect: NoSchedule

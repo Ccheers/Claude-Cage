@@ -52,8 +52,8 @@ make -C deploy/joey-cage-site docker-allx deploy
 | 项目 | 值 |
 | --- | --- |
 | 镜像 | `harbor.123u.com/aigc/joey-cage-site:<版本>-<时间戳>` |
-| Helm release / Namespace | `joey-cage-site` / `joey-system` |
-| Ingress class | `kong`，HTTPS 由集群入口 CLB 终止 |
+| Helm release / Namespace | `joey-cage-site` / `joey-cage`（集群 `ai-vc-sh-prod`） |
+| Ingress class | `kong` + `ip-restriction` 内网白名单，HTTPS 由集群入口 CLB 终止 |
 | 副本 | 2 |
 
 上线前准备：
@@ -62,7 +62,7 @@ make -C deploy/joey-cage-site docker-allx deploy
 2. `joey-cage.123u.com` 的 DNS 指向集群入口，并在 CLB 上配置该域名证书。
 3. 生产覆盖文件：`cp conf/prod/joey_cage_site.yaml.example conf/prod/joey_cage_site.yaml` 并填写拉取凭据（该文件已被 gitignore）。CD 检测到它才加载。
 
-部署默认使用 `$HOME/.kube/ai-vc-sh-prod-huanxiaole.kubeconfig`，可用 `CODO_joey_prod_kubeconfig` 覆盖。CD 等待就绪，失败自动回滚，超时 10 分钟（镜像含安装包，拉取较慢）。
+部署默认使用 `$HOME/.kube/ai-vc-sh-prod.kubeconfig`，可用 `CODO_vc_sh_aigc_prod_kubeconfig` 覆盖。CD 等待就绪，失败自动回滚，超时 10 分钟（镜像含安装包，拉取较慢）。
 
 `ci/build_joey_cage_site.sh` 用于在流水线中从已暂存的 `releases/` 构建推送镜像（需 `CODO_HARBOR_USER`、`CODO_HARBOR_PASSWORD`）。安装包本身只能在打包 Mac 上构建和签名。
 
@@ -75,4 +75,4 @@ curl -fsS https://joey-cage.123u.com/healthz
 curl -fsS https://joey-cage.123u.com/releases/releases.json
 ```
 
-回滚：`make -C deploy/joey-cage-site deploy TAG=<旧镜像tag>`，或 `helm rollback joey-cage-site <revision> -n joey-system --wait`。注意客户端只会升级、不会降级：已经装上新版的用户不受回滚影响，回滚只阻止尚未更新的用户拿到新版。
+回滚：`make -C deploy/joey-cage-site deploy TAG=<旧镜像tag>`，或 `helm rollback joey-cage-site <revision> -n joey-cage --wait`。注意客户端只会升级、不会降级：已经装上新版的用户不受回滚影响，回滚只阻止尚未更新的用户拿到新版。

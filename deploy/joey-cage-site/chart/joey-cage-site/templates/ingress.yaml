@@ -1,11 +1,21 @@
 {{- if .Values.ingress.enabled }}
+{{- $annotations := deepCopy (.Values.ingress.annotations | default dict) -}}
+{{- if .Values.kongPlugin.ipRestriction.enabled -}}
+  {{- $pluginName := printf "%s-ip-restriction" (include "joey-cage-site.fullname" .) -}}
+  {{- $existing := index $annotations "konghq.com/plugins" | default "" -}}
+  {{- if $existing -}}
+    {{- $_ := set $annotations "konghq.com/plugins" (printf "%s,%s" $existing $pluginName) -}}
+  {{- else -}}
+    {{- $_ := set $annotations "konghq.com/plugins" $pluginName -}}
+  {{- end -}}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "joey-cage-site.fullname" . }}
   labels:
     {{- include "joey-cage-site.labels" . | nindent 4 }}
-  {{- with .Values.ingress.annotations }}
+  {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}

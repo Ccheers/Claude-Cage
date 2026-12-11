@@ -28,6 +28,15 @@ ingress:
           pathType: Prefix
   tls: []
 
+kongPlugin:
+  ipRestriction:
+    enabled: false
+    allowedIPs:
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+      - "100.64.0.0/10"
+
 # 安装包从镜像内静态文件发出，nginx 用 sendfile，内存占用小；
 # 多个客户端同时下载时主要消耗带宽。
 resources:
