@@ -2396,6 +2396,7 @@ function App() {
                           }
                           visible={visible && windowVisible && !settingsOpen && !managementPage}
                           focused={active === tab.id}
+                          onOpenBrowser={async url => Boolean(await openBrowserPage(url, false))}
                           onStatus={notify}
                           onAccountChanged={view => { if (view?.desktop_terminal_id && view.desktop_terminal_id !== tab.sessionId) void openSessionTerminal({id:tab.cli_session_id}); }}
                         />

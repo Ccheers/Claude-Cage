@@ -89,5 +89,10 @@
   "正在上传云端更新包 {0}%": "Waxaa la soo rarayaa xirmada cusboonaysiinta daruurta {0}%",
   "正在停止旧版云端服务…": "Waxaa la joojinayaa adeeggii hore ee daruurta…",
   "正在替换云端程序…": "Waxaa la beddelayaa barnaamijyada daruurta…",
-  "正在重启云端服务…": "Waxaa dib loo bilaabayaa adeegga daruurta…"
+  "正在重启云端服务…": "Waxaa dib loo bilaabayaa adeegga daruurta…",
+  "打开此终端链接？": "Fur xiriirkan terminal-ka?",
+  "复制链接": "Koobi xiriirka",
+  "在 Cage 浏览器中打开": "Ku fur browser-ka Cage",
+  "链接会在 Cage 内置浏览器中打开；也可以复制后粘贴到其他浏览器。": "Xiriirku wuxuu ku furmi doonaa browser-ka gudaha Cage; waxaad kaloo koobi kartaa oo ku dhejin kartaa browser kale.",
+  "无法在 Cage 浏览器中打开，请复制链接后粘贴到浏览器。": "Laguma furi karin browser-ka Cage. Koobi xiriirka oo ku dheji browser-ka."
 }

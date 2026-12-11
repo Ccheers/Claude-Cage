@@ -30,6 +30,7 @@ import { RefreshCw, Clipboard, ArrowUpRight } from "lucide-react";
 import { PausedSession } from "./paused-session";
 import "@xterm/xterm/css/xterm.css";
 import { useTranslation, translate } from "./interface-language.mjs";
+import { useJoeyTerminalLink } from "./joey/terminal-link.jsx";
 
 const terminalAccountRequest = (path, options) => api("/cli" + path, options.body);
 
@@ -296,8 +297,9 @@ export function TerminalView(props) {
   return <OpenedTerminalView {...props} />;
 }
 
-function OpenedTerminalView({ session, visible, focused = true, onStatus, onControls, onAccountChanged, onLoginTab, onContinued }) {
+function OpenedTerminalView({ session, visible, focused = true, onStatus, onControls, onAccountChanged, onLoginTab, onContinued, onOpenBrowser }) {
   const tr = useTranslation();
+  const terminalLink = useJoeyTerminalLink(onOpenBrowser);
   const { appearance, theme, variant } = useAppearance();
   const box = useRef(),
     instance = useRef(),
@@ -355,8 +357,7 @@ function OpenedTerminalView({ session, visible, focused = true, onStatus, onCont
       disableStdin: paused.current,
       linkHandler: { activate(event, uri) {
         if (isClaudeLoginLink(uri)) return void activateLogin(event, uri);
-        // Keep xterm's user confirmation for other explicit HTTP(S) links.
-        if (window.confirm(translate("打开此终端链接？\n{0}", uri))) window.open(uri, "_blank", "noopener,noreferrer");
+        terminalLink.ask(uri);
       } },
       fontFamily: theme.fonts.code || systemCodeFont,
       fontSize: appearance.codeFontSize,
@@ -734,6 +735,7 @@ function OpenedTerminalView({ session, visible, focused = true, onStatus, onCont
           )}
         </div>
       )}
+      {terminalLink.modal}
     </div>
   );
 }

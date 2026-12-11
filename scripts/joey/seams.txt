@@ -46,6 +46,8 @@ scripts/test-app-updates.sh              # compile desktop/JoeyUpdates.swift (fl
 ui/package.json                          # run ui/src/joey/*.test.mjs
 ui/src/interface-language.mjs            # merge ui/src/joey/locales into the active catalog
 ui/src/interface-language.test.mjs       # upstream catalog test skips ui/src/joey (has its own test)
+ui/src/views.jsx                         # terminal link dialog hook + modal from ui/src/joey
+ui/src/main.jsx                          # pass built-in browser opener to terminal links
 ui/src/account.jsx                       # useJoyMaasAccountGate, entry/bind components, act({showRecovery}), membership panel
 ui/src/remote-hosts.jsx                  # useJoyMaasRootGate, cloud deploy progress bar
 ui/src/remote-host-form.jsx              # BuildHTTPSProxyField

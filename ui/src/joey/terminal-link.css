@@ -1,0 +1,24 @@
+.terminal-link-dialog > p {
+  margin: 0 0 10px;
+}
+
+.terminal-link-url {
+  display: block;
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken, var(--surface));
+  font-size: 0.8571rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.terminal-link-error {
+  margin: 10px 0 0;
+  color: var(--danger, #c62828);
+  font-size: 0.8571rem;
+}
