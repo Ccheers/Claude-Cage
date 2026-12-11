@@ -13,7 +13,7 @@ internal/appupdate/update.go             # releasesURL var, channel gates, joeyA
 internal/appupdate/catalog/catalog.go    # Select takes the asset base from releaseAssetBase
 internal/remotehost/types.go             # HostProfile.BuildHTTPSProxy (JSON field must be on the struct)
 internal/remotehost/store.go             # normalizeJoeyProfile call
-internal/remotehost/deploy.go            # runJoeyInstall call (proxy arg + CAGE_STAGE progress)
+internal/remotehost/deploy.go            # runJoeyInstall + maybeJoeyUpgradeCloud calls (proxy arg, CAGE_STAGE, auto-upgrade)
 internal/remotehost/deploy_test.go       # SSH fixture: installStderr
 internal/workbench/server.go             # joeyServerState, routes, loops, auth path predicates, desktop onActive
 internal/workbench/desktop_gateway.go    # onActive field + notifyActive call
@@ -30,7 +30,7 @@ docs/guide/network.md                   # one-line link to the fork-owned Cage-J
 
 # --- Shell: lifecycle.sh is embedded into the Go binary as one string ---
 deploy/cloud/build-guest.sh              # source joey-build-guest.sh, CAGE_STAGE checkpoints; also v0.2.5 unit-rename fix (upstream bug)
-deploy/cloud/lifecycle.sh                # CAGE_STAGE checkpoints and build proxy argument (cannot source files remotely)
+deploy/cloud/lifecycle.sh                # CAGE_STAGE checkpoints, build proxy arg, linger, and cloud upgrade actions (cannot source files remotely)
 scripts/bundle-cloud-kit.mjs             # ship joey-build-guest.sh in the cloud kit
 
 # --- Native updaters: unsigned Cage-Joey channel, logic in JoeyUpdates.swift / .cs ---

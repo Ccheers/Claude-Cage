@@ -3,7 +3,7 @@
 // Environment component; the bar itself is purely presentational.
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "../interface-language.mjs";
-import { cloudDeployProgress, isCloudDeployPhase } from "./cloud-deploy-progress.mjs";
+import { cloudDeployProgress, isCloudDeployPhase, isCloudUpgradePhase } from "./cloud-deploy-progress.mjs";
 import "./cloud-deploy-progress.css";
 
 export { cloudPhaseLabel } from "./cloud-deploy-progress.mjs";
@@ -13,16 +13,21 @@ export { cloudPhaseLabel } from "./cloud-deploy-progress.mjs";
 // remembered so its later phases render as an active deployment.
 export function useCloudDeployProgress(connection, connectionHostID, selected) {
   const [deployConnectionID, setDeployConnectionID] = useState("");
+  const [upgradeConnectionID, setUpgradeConnectionID] = useState("");
   const phase = connection?.phase || "";
   useEffect(() => {
     if (connection?.connection_id && isCloudDeployPhase(phase) && connection.connection_id !== deployConnectionID) {
       setDeployConnectionID(connection.connection_id);
     }
-  }, [connection?.connection_id, phase, deployConnectionID]);
+    if (connection?.connection_id && isCloudUpgradePhase(phase) && connection.connection_id !== upgradeConnectionID) {
+      setUpgradeConnectionID(connection.connection_id);
+    }
+  }, [connection?.connection_id, phase, deployConnectionID, upgradeConnectionID]);
   const activeDeploy = Boolean(connection?.connection_id && connection.connection_id === deployConnectionID);
+  const activeUpgrade = Boolean(connection?.connection_id && connection.connection_id === upgradeConnectionID);
   return (!connectionHostID || connectionHostID === selected) &&
     (connection?.state === "connecting" || connection?.state === "failed")
-    ? cloudDeployProgress(phase, { failed: connection?.state === "failed", activeDeploy })
+    ? cloudDeployProgress(phase, { failed: connection?.state === "failed", activeDeploy, activeUpgrade })
     : null;
 }
 
@@ -45,7 +50,7 @@ export function CloudDeployProgress({ progress, label }) {
         aria-valuenow={progress.percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={tr("云端部署进度")}
+        aria-label={tr(progress.ariaLabel || "云端部署进度")}
       >
         <span style={{ width: `${progress.percent}%` }} />
       </div>

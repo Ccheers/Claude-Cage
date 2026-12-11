@@ -80,5 +80,14 @@
   "邮箱验证码": "TOTP iimaylka",
   "（空）": "(madhan)",
   "Cage-Joey 只发布安装包，不核对上游源码提交": "Cage-Joey wuxuu daabacaa kaliya xirmooyinka rakibaadda, mana barbar dhigo isbeddellada koodhka asalka ah",
-  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "Saxiixa liiska sii-deynta Cage-Joey ma ansax aha; cusboonaysiintan waa la diiday"
+  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "Saxiixa liiska sii-deynta Cage-Joey ma ansax aha; cusboonaysiintan waa la diiday",
+  "云端更新进度": "Horumarka cusboonaysiinta daruurta",
+  "上传更新包": "Soo rar xirmada cusboonaysiinta",
+  "停止旧版服务": "Jooji adeeggii hore",
+  "替换云端程序": "Beddel barnaamijyada daruurta",
+  "重启云端服务": "Dib u bilow adeegga daruurta",
+  "正在上传云端更新包 {0}%": "Waxaa la soo rarayaa xirmada cusboonaysiinta daruurta {0}%",
+  "正在停止旧版云端服务…": "Waxaa la joojinayaa adeeggii hore ee daruurta…",
+  "正在替换云端程序…": "Waxaa la beddelayaa barnaamijyada daruurta…",
+  "正在重启云端服务…": "Waxaa dib loo bilaabayaa adeegga daruurta…"
 }

@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CLOUD_DEPLOY_STEPS,
+  CLOUD_UPGRADE_STEPS,
   CLOUD_DEPLOY_TRANSLATION_KEYS,
   cloudDeployProgress,
   cloudPhaseLabel,
   isCloudDeployPhase,
+  isCloudUpgradePhase,
 } from "./cloud-deploy-progress.mjs";
 import { formatMessage } from "../message-catalog.mjs";
 
@@ -16,6 +18,31 @@ test("cloudDeployProgress ignores non-deployment connection phases", () => {
   for (const phase of ["", "ssh_connect", "cloud_detect", "cloud_start", "server_handshake"]) {
     assert.equal(cloudDeployProgress(phase), null, phase);
     assert.equal(isCloudDeployPhase(phase), false, phase);
+    assert.equal(isCloudUpgradePhase(phase), false, phase);
+  }
+});
+
+test("cloudDeployProgress advances monotonically across cloud upgrade checkpoints", () => {
+  const sequence = [
+    "cloud_upgrade_upload_0",
+    "cloud_upgrade_upload_50",
+    "cloud_upgrade_upload_100",
+    "cloud_upgrade_stop",
+    "cloud_upgrade_install",
+    "cloud_upgrade_start",
+    "server_handshake",
+  ];
+  let previous = -1;
+  for (const phase of sequence) {
+    const progress = cloudDeployProgress(phase, { activeUpgrade: true });
+    assert.ok(progress, `expected upgrade progress for ${phase}`);
+    assert.equal(progress.mode, "upgrade");
+    assert.ok(
+      progress.percent >= previous,
+      `${phase} percent ${progress.percent} regressed below ${previous}`,
+    );
+    assert.equal(progress.steps.length, CLOUD_UPGRADE_STEPS.length);
+    previous = progress.percent;
   }
 });
 
@@ -99,6 +126,10 @@ test("cloudPhaseLabel and all cloud deploy checkpoint strings are localized acro
       "cloud_install",
       "cloud_detect",
       "cloud_start",
+      "cloud_upgrade_upload_42",
+      "cloud_upgrade_stop",
+      "cloud_upgrade_install",
+      "cloud_upgrade_start",
     ]) {
       const label = cloudPhaseLabel(phase, localize);
       assert.ok(label.trim(), `${id}: empty label for ${phase}`);

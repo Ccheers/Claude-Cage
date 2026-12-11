@@ -23,6 +23,7 @@ type joeyServerState struct {
 	sessionSync       sessionSyncService
 	joyMaasAuth       joyMaasAuthState
 	joyMaasMembership joyMaasMembershipState
+	joeyProxyRecovery joeyProxyRecoveryState
 }
 
 // startJoeyLoops starts the background work of a workload-serving controller.
@@ -32,6 +33,7 @@ func (s *Server) startJoeyLoops(workload bool, done <-chan struct{}) {
 	}
 	go s.runSessionSyncLoop(done)
 	go s.runJoyMaasMembershipLoop(done)
+	go s.runJoeyProxyRecoveryLoop(done)
 }
 
 // joeyRouter is what handler() registers routes on; an interface so the hook

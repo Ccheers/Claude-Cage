@@ -99,8 +99,71 @@ entry)
   if [[ "$exe" == cage ]] && installed; then binary="$root/bin/cage"; else binary=$(manual); fi
   exec "$binary" server-entry --json ;;
 start)
+  command -v loginctl >/dev/null 2>&1 && loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true
   if [[ "$exe" == cage ]] && installed; then systemctl --user start "$unit.service"
   else systemctl --user start cage-server.service; fi ;;
+upgrade-probe)
+  [[ "$exe" == cage ]] && installed || exit 80
+  case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) printf 'managed:amd64' ;;
+    Linux/aarch64) printf 'managed:arm64' ;;
+    *) exit 61 ;;
+  esac ;;
+upgrade)
+  [[ "$exe" == cage ]] && installed || exit 80
+  case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) host_arch=amd64; elf_machine=3e00 ;;
+    Linux/aarch64) host_arch=arm64; elf_machine=b700 ;;
+    *) exit 61 ;;
+  esac
+  digest=$4
+  [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+  exec 9>"$root/install.lock"
+  flock -n 9 || exit 67
+  stage=$(mktemp -d "$root/upgrade.XXXXXX")
+  trap 'rm -rf -- "$stage"' EXIT
+  cat > "$stage/payload.tar"
+  (cd "$stage"; printf '%s  payload.tar\n' "$digest" | sha256sum -c --status -) || exit 69
+  tar -xf "$stage/payload.tar" -C "$stage"
+  rm "$stage/payload.tar"
+  for name in cage mihomo; do
+    if [[ -f "$stage/$name.gz" ]]; then
+      gzip -dc "$stage/$name.gz" > "$stage/$name" || exit 69
+    fi
+    check_elf_arch "$stage/$name" || exit 78
+  done
+  emit_stage cloud_upgrade_stop
+  "$root/bin/cage" stop >/dev/null 2>&1 || true
+  systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
+  emit_stage cloud_upgrade_install
+  for name in cage mihomo; do
+    if [[ -f "$root/bin/$name" ]]; then
+      cp -p "$root/bin/$name" "$root/bin/$name.prev"
+    fi
+  done
+  for name in cage mihomo; do
+    if ! cmp -s "$stage/$name" "$root/bin/$name"; then
+      install -m 700 "$stage/$name" "$root/bin/$name.new"
+      mv "$root/bin/$name.new" "$root/bin/$name"
+    fi
+  done
+  emit_stage cloud_upgrade_start
+  command -v loginctl >/dev/null 2>&1 && loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true
+  systemctl --user daemon-reload
+  rollback_upgrade() {
+    for name in cage mihomo; do
+      if [[ -f "$root/bin/$name.prev" ]]; then
+        mv -f "$root/bin/$name.prev" "$root/bin/$name"
+      fi
+    done
+    systemctl --user start "$unit.service" >/dev/null 2>&1 || true
+    exit 79
+  }
+  systemctl --user start "$unit.service" || rollback_upgrade
+  sleep 1
+  systemctl --user is-active --quiet "$unit.service" || rollback_upgrade
+  printf '%s' "$digest" > "$root/kit-id"
+  rm -f "$root/bin/cage.prev" "$root/bin/mihomo.prev" ;;
 install)
   preflight; vacant
   [[ "$exe" == cage ]] || exit 66
@@ -270,6 +333,7 @@ install)
   printf '{"engine":"docker","executable":"%s","socket":"%s","image":"%s","cpus":2,"memory_bytes":4294967296}\n' "$docker" "$DOCKER_HOST" "$image" | "$cage" container-configure --json >/dev/null
   "$cage" setup >"$root/setup.log" 2>&1 || exit 72
   systemctl --user enable --now "$unit.service" || exit 73
+  command -v loginctl >/dev/null 2>&1 && loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true
   touch "$root/ready" ;;
 *) exit 2 ;;
 esac

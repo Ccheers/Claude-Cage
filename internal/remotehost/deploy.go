@@ -115,7 +115,7 @@ func cloudEntryWithPayloadDir(ctx context.Context, client *ssh.Client, p HostPro
 		command = "exec sh -c " + shellQuote("[ -f "+control+" ] && "+command)
 	}
 	if out, err := runSSH(client, command, nil); err == nil {
-		return out, nil
+		return maybeJoeyUpgradeCloud(ctx, client, p, out, phase, payloadDir)
 	}
 	if p.Platform == "windows" {
 		// A Windows host must never fall through to the Linux/rootless-Docker
@@ -171,7 +171,7 @@ func cloudEntryWithPayloadDir(ctx context.Context, client *ssh.Client, p HostPro
 		}
 	case "manual", "managed":
 		if out, err := runSSH(client, lifecycleCommand(p, "entry"), nil); err == nil {
-			return out, nil
+			return maybeJoeyUpgradeCloud(ctx, client, p, out, phase, payloadDir)
 		}
 		phase("cloud_start")
 		if _, err := runSSH(client, lifecycleCommand(p, "start"), nil); err != nil {
@@ -183,7 +183,7 @@ func cloudEntryWithPayloadDir(ctx context.Context, client *ssh.Client, p HostPro
 	phase("server_handshake")
 	for i := 0; i < 40; i++ {
 		if out, err := runSSH(client, lifecycleCommand(p, "entry"), nil); err == nil {
-			return out, nil
+			return maybeJoeyUpgradeCloud(ctx, client, p, out, phase, payloadDir)
 		}
 		select {
 		case <-ctx.Done():

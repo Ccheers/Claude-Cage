@@ -80,5 +80,14 @@
   "邮箱验证码": "TOTP e-mail",
   "（空）": "(vide)",
   "Cage-Joey 只发布安装包，不核对上游源码提交": "Cage-Joey ne publie que des installateurs et ne compare pas avec les commits du code source amont",
-  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "La signature du manifeste de versions de Cage-Joey n'est pas valide ; cette mise à jour a été refusée"
+  "Cage-Joey 发布清单签名无效，已拒绝此次更新": "La signature du manifeste de versions de Cage-Joey n'est pas valide ; cette mise à jour a été refusée",
+  "云端更新进度": "Progression de la mise à jour cloud",
+  "上传更新包": "Téléverser le paquet de mise à jour",
+  "停止旧版服务": "Arrêter l'ancien service",
+  "替换云端程序": "Remplacer les binaires cloud",
+  "重启云端服务": "Redémarrer le service cloud",
+  "正在上传云端更新包 {0}%": "Téléversement du paquet de mise à jour cloud {0}%",
+  "正在停止旧版云端服务…": "Arrêt de l'ancien service cloud…",
+  "正在替换云端程序…": "Remplacement des binaires cloud…",
+  "正在重启云端服务…": "Redémarrage du service cloud…"
 }
