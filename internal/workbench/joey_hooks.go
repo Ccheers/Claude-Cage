@@ -34,6 +34,7 @@ func (s *Server) startJoeyLoops(workload bool, done <-chan struct{}) {
 	go s.runSessionSyncLoop(done)
 	go s.runJoyMaasMembershipLoop(done)
 	go s.runJoeyProxyRecoveryLoop(done)
+	s.startJoeyProjectRecovery()
 }
 
 // joeyRouter is what handler() registers routes on; an interface so the hook

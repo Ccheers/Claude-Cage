@@ -177,22 +177,13 @@ func startProjectTransport(cmd *exec.Cmd, path string, owner *reversesshfs.Owner
 		_ = share.transport.Close()
 		return nil, err
 	}
-	go func() {
-		defer close(share.done)
-		if owner != nil {
-			_ = reversesshfs.ServeConfinedAs(share.transport, path, *owner, false, nil)
-		} else {
-			_ = reversesshfs.ServeConfined(share.transport, path, false, nil)
-		}
-		share.stop()
-		_ = cmd.Wait()
-	}()
+	go share.serveJoeyProjectTransport(path, owner)
 	return share, nil
 }
 
 // Called under the lifecycle lock. Each SFTP server is rooted in exactly the
 // directory the user opened; switching projects keeps existing mounts alive.
-func (s *Server) ensureProjectShare(path string) (returned error) {
+func (s *Server) ensureProjectShareWithMount(path string, prepare func(string) string, sshfs string) (returned error) {
 	s.mu.Lock()
 	closing := s.closing
 	s.mu.Unlock()
@@ -231,7 +222,7 @@ func (s *Server) ensureProjectShare(path string) (returned error) {
 	quoted := shellescape.Quote(guestPath(path))
 	// Stale FUSE mounts can remain after a control-service restart. Only reconnect
 	// this explicitly authorized path, without changing other projects' mounts.
-	prepared, err := s.guest(ctx, prepareProjectMountCommand(quoted))
+	prepared, err := s.guest(ctx, prepare(path))
 	if err != nil {
 		return errors.New("无法在 Cage 中准备项目目录")
 	}
@@ -255,7 +246,7 @@ func (s *Server) ensureProjectShare(path string) (returned error) {
 	s.mu.Lock()
 	cache := s.preferences.ProjectFileCache
 	s.mu.Unlock()
-	script := "exec sshfs " + shellescape.Quote(":"+filepath.ToSlash(path)) + " " + quoted + " -o " + projectShareOptions(owner, cache)
+	script := "exec " + sshfs + " " + shellescape.Quote(":"+filepath.ToSlash(path)) + " " + quoted + " -o " + projectShareOptions(owner, cache)
 	cmd := s.sshCommand(s.lifetimeContext(), "-T", s.sshTarget(), "--", script)
 	share, err := startProjectTransport(cmd, path, owner)
 	if err != nil {
