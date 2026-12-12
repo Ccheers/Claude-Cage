@@ -15,6 +15,7 @@ import (
 
 	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 	"github.com/Lee-xeo/Claude-Cage/internal/sessionsync"
+	"github.com/Lee-xeo/Claude-Cage/internal/workbench"
 )
 
 // runJoeyCommand handles the fork's subcommands. handled is false for every
@@ -24,6 +25,14 @@ func runJoeyCommand(args []string, configPath string) (code int, handled bool) {
 		return 0, false
 	}
 	switch args[0] {
+	case "cloud-upgrade-network":
+		if len(args) != 1 {
+			return fail(fmt.Errorf("cloud-upgrade-network 不接受参数")), true
+		}
+		if err := workbench.JoeyCaptureCloudUpgradeNetwork(context.Background(), configPath, os.Stdout); err != nil {
+			return fail(err), true
+		}
+		return 0, true
 	case "session-sync":
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()

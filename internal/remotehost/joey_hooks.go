@@ -182,6 +182,8 @@ func joeyUpgradeError(err error) error {
 			return failure("cloud_upgrade_busy", "云端 Cage 正在由另一连接升级，请稍后重试")
 		case 79:
 			return failure("cloud_upgrade_failed", "云端 Cage 升级后启动失败，已自动回滚到旧版本；请检查服务器用户服务日志")
+		case 81:
+			return failure("cloud_upgrade_stop_failed", "旧版 Cage 环境停止失败，请检查云端服务日志后重试")
 		}
 	}
 	return deploymentError(err)

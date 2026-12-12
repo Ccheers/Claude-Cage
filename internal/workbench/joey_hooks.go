@@ -31,6 +31,7 @@ func (s *Server) startJoeyLoops(workload bool, done <-chan struct{}) {
 	if !workload {
 		return
 	}
+	s.startJoeyCloudUpgradeNetwork()
 	go s.runSessionSyncLoop(done)
 	go s.runJoyMaasMembershipLoop(done)
 	go s.runJoeyProxyRecoveryLoop(done)

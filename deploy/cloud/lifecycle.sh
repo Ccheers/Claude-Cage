@@ -132,9 +132,18 @@ upgrade)
     fi
     check_elf_arch "$stage/$name" || exit 78
   done
+  chmod 700 "$stage/cage"
+  if ! "$stage/cage" cloud-upgrade-network > "$stage/upgrade-network.json"; then
+    : > "$stage/upgrade-network.json"
+  fi
+  rm -f -- "$root/upgrade-network.json"
   emit_stage cloud_upgrade_stop
-  "$root/bin/cage" stop >/dev/null 2>&1 || true
-  systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
+  # 维护停机保留已保存的联网意图。控制服务退出时关闭外网并释放客机连接。
+  systemctl --user stop "$unit.service" || exit 81
+  if ! "$root/bin/cage" container-runtime stop >/dev/null; then
+    systemctl --user start "$unit.service" || true
+    exit 81
+  fi
   emit_stage cloud_upgrade_install
   for name in cage mihomo; do
     if [[ -f "$root/bin/$name" ]]; then
@@ -151,6 +160,7 @@ upgrade)
   command -v loginctl >/dev/null 2>&1 && loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true
   systemctl --user daemon-reload
   rollback_upgrade() {
+    rm -f -- "$root/upgrade-network.json"
     for name in cage mihomo; do
       if [[ -f "$root/bin/$name.prev" ]]; then
         mv -f "$root/bin/$name.prev" "$root/bin/$name"
@@ -159,6 +169,9 @@ upgrade)
     systemctl --user start "$unit.service" >/dev/null 2>&1 || true
     exit 79
   }
+  if [[ -s "$stage/upgrade-network.json" ]]; then
+    mv -fT -- "$stage/upgrade-network.json" "$root/upgrade-network.json" || rollback_upgrade
+  fi
   systemctl --user start "$unit.service" || rollback_upgrade
   sleep 1
   systemctl --user is-active --quiet "$unit.service" || rollback_upgrade
